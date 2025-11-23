@@ -1,34 +1,70 @@
 const { Client, GatewayIntentBits } = require('discord.js');
 
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-  ]
-});
+let connectionSettings;
 
-client.on('ready', () => {
-  console.log(`Bot conectado como ${client.user.tag}!`);
-});
-
-client.on('messageCreate', (message) => {
-  if (message.author.bot) return;
-  
-  if (message.content === '!ping') {
-    message.reply('Pong!');
+async function getAccessToken() {
+  if (connectionSettings && connectionSettings.settings.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
+    return connectionSettings.settings.access_token;
   }
-});
+  
+  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
+  const xReplitToken = process.env.REPL_IDENTITY 
+    ? 'repl ' + process.env.REPL_IDENTITY 
+    : process.env.WEB_REPL_RENEWAL 
+    ? 'depl ' + process.env.WEB_REPL_RENEWAL 
+    : null;
 
-const token = process.env.DISCORD_TOKEN;
+  if (!xReplitToken) {
+    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+  }
 
-if (!token) {
-  console.error('❌ ERRO: Token do Discord não encontrado!');
-  console.log('Por favor, adicione a variável de ambiente DISCORD_TOKEN com o token do seu bot.');
-  process.exit(1);
+  connectionSettings = await fetch(
+    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=discord',
+    {
+      headers: {
+        'Accept': 'application/json',
+        'X_REPLIT_TOKEN': xReplitToken
+      }
+    }
+  ).then(res => res.json()).then(data => data.items?.[0]);
+
+  const accessToken = connectionSettings?.settings?.access_token || connectionSettings.settings?.oauth?.credentials?.access_token;
+
+  if (!connectionSettings || !accessToken) {
+    throw new Error('Discord not connected');
+  }
+  return accessToken;
 }
 
-client.login(token).catch(error => {
-  console.error('❌ Erro ao fazer login:', error);
-  process.exit(1);
-});
+async function startBot() {
+  try {
+    const token = await getAccessToken();
+
+    const client = new Client({
+      intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent,
+      ]
+    });
+
+    client.on('ready', () => {
+      console.log(`✅ Bot conectado como ${client.user.tag}!`);
+    });
+
+    client.on('messageCreate', (message) => {
+      if (message.author.bot) return;
+      
+      if (message.content === '!ping') {
+        message.reply('Pong!');
+      }
+    });
+
+    await client.login(token);
+  } catch (error) {
+    console.error('❌ Erro ao iniciar o bot:', error);
+    process.exit(1);
+  }
+}
+
+startBot();
