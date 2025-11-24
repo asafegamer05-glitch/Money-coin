@@ -8,12 +8,13 @@ const commands = {
     { name: 'C!rank', description: 'Mostra o ranking global de moedas' }
   ],
   cassino: [
-    { name: 'C!slot [valor]', description: 'Jogue no caça-níqueis' },
-    { name: 'C!coinflip [cara/coroa] [valor]', description: 'Aposte em cara ou coroa' },
-    { name: 'C!roleta [vermelho/preto/verde] [valor]', description: 'Jogue na roleta' },
+    { name: 'C!slot [valor]', description: 'Jogue no caça-níqueis - Girar e ganhar!' },
+    { name: 'C!coinflip [cara/coroa] [valor]', description: 'Aposte em cara ou coroa - 50/50!' },
+    { name: 'C!roleta [vermelho/preto/verde] [valor]', description: 'Jogue na roleta - Escolha sua cor' },
     { name: 'C!blackjack bot [valor]', description: 'Jogue Blackjack contra o bot' },
     { name: 'C!blackjack pvp @user [valor]', description: 'Jogue Blackjack contra outro jogador' },
-    { name: 'C!wager @user [valor]', description: 'Desafie outro usuário a uma aposta (escolham números)' }
+    { name: 'C!wager @user [valor]', description: 'Desafie em número aleatório - Escolham 1-100' },
+    { name: 'C!cassino @user [valor]', description: 'Duelo de cassino - Adicione dinheiro ou passe (50% risco)' }
   ],
   sistema: [
     { name: 'C!vipinfo', description: 'Mostra como conseguir VIP e seus benefícios' },
