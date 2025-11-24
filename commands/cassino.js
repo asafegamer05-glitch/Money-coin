@@ -63,8 +63,8 @@ module.exports = {
       .setDescription(`${message.author} desafiou ${mention} para um duelo de cassino!`)
       .addFields(
         { name: '💰 Aposta Inicial', value: `**${initialBet} moedas**`, inline: true },
-        { name: '⚠️ Risco', value: '**20% de chance de perder tudo em cada turno!**', inline: true },
-        { name: '📝 Como Funciona', value: 'Cada jogador na sua vez pode:\n1️⃣ Adicionar mais dinheiro\n2️⃣ Passar turno (20% de risco!)' }
+        { name: '⚠️ Risco', value: '**50% de chance de perder tudo em cada turno!**', inline: true },
+        { name: '📝 Como Funciona', value: 'Cada jogador na sua vez pode:\n1️⃣ Adicionar mais dinheiro\n2️⃣ Passar turno (50% de risco!)\n⏱️ Máximo 50 turnos!' }
       )
       .setFooter({ text: `${mention.username}, você tem 60 segundos para decidir!` });
 
@@ -169,6 +169,8 @@ async function startCasinoDuel(duel, interaction, activeDuels) {
   await interaction.editReply({ embeds: [turnEmbed], components: [turnRow] });
 
   global.casinoDuels = global.casinoDuels || new Map();
+  duel.turnCount = 0;
+  duel.maxTurns = 50;
   global.casinoDuels.set(interaction.id, duel);
 }
 
@@ -221,8 +223,36 @@ async function handleTurnAction(interaction, activeDuels) {
     await interaction.editReply({ embeds: [updateEmbed], components: [turnRow] });
 
   } else if (action === 'pass') {
-    // 20% de chance de perder
-    const chancePerder = Math.random() * 100 < 20;
+    duel.turnCount++;
+
+    // Verificar se atingiu o limite de turnos
+    if (duel.turnCount >= duel.maxTurns) {
+      // Quem tem mais moedas apostadas ganha
+      const chalBet = duel.bets[duel.challenger] || 0;
+      const targBet = duel.bets[duel.target] || 0;
+      const winner = chalBet > targBet ? duel.challenger : duel.target;
+      const winnerTag = chalBet > targBet ? duel.challengerTag : duel.targetTag;
+
+      removeCoins(duel.challenger, duel.bets[duel.challenger]);
+      removeCoins(duel.target, duel.bets[duel.target]);
+      addCoins(winner, duel.totalPot);
+
+      const limitEmbed = new EmbedBuilder()
+        .setTitle('⏱️ LIMITE DE TURNOS ATINGIDO!')
+        .setColor(0xFFFF00)
+        .setDescription(`Após **${duel.turnCount} turnos**, o duelo terminou!`)
+        .addFields(
+          { name: '🏆 Vencedor', value: `**${winnerTag}** ganhou **${duel.totalPot} moedas**!`, inline: false },
+          { name: '📊 Aposta do Vencedor', value: `**${chalBet > targBet ? chalBet : targBet} moedas**`, inline: true }
+        );
+
+      await interaction.editReply({ embeds: [limitEmbed], components: [] });
+      global.casinoDuels.delete(messageId);
+      return;
+    }
+
+    // 50% de chance de perder
+    const chancePerder = Math.random() * 100 < 50;
 
     if (chancePerder) {
       // Perdeu!
@@ -256,7 +286,8 @@ async function handleTurnAction(interaction, activeDuels) {
         .addFields(
           { name: '💰 Pote Total', value: `**${duel.totalPot} moedas**`, inline: false },
           { name: '✅ Sorte!', value: `**${interaction.user.username}** não perdeu! Turno passou!`, inline: false },
-          { name: '🎯 Próximo Turno', value: `**${duel.currentTurn === duel.challenger ? duel.challengerTag : duel.targetTag}**`, inline: false }
+          { name: '🎯 Próximo Turno', value: `**${duel.currentTurn === duel.challenger ? duel.challengerTag : duel.targetTag}**`, inline: true },
+          { name: '📊 Turnos Jogados', value: `**${duel.turnCount}/${duel.maxTurns}**`, inline: true }
         );
 
       const turnRow = new ActionRowBuilder()
