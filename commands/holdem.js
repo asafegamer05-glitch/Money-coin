@@ -9,12 +9,6 @@ class Card {
     this.suit = suit;
     this.rank = rank;
   }
-
-  get rankValue() {
-    const values = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, 'J': 11, 'Q': 12, 'K': 13, 'A': 14 };
-    return values[this.rank];
-  }
-
   toString() {
     return `${this.rank}${this.suit}`;
   }
@@ -35,57 +29,8 @@ function getRankValue(rank) {
   return values[rank];
 }
 
-function isStraight(ranks) {
-  const sorted = ranks.map(r => getRankValue(r)).sort((a, b) => a - b);
-  const unique = [...new Set(sorted)];
-  
-  if (unique.length < 5) return false;
-  
-  for (let i = 0; i <= unique.length - 5; i++) {
-    let isStraight = true;
-    for (let j = 1; j < 5; j++) {
-      if (unique[i + j] - unique[i + j - 1] !== 1) {
-        isStraight = false;
-        break;
-      }
-    }
-    if (isStraight) return true;
-  }
-  
-  return false;
-}
-
-function isFlush(cards) {
-  const suitCounts = {};
-  cards.forEach(card => {
-    suitCounts[card.suit] = (suitCounts[card.suit] || 0) + 1;
-  });
-  return Object.values(suitCounts).some(count => count >= 5);
-}
-
-function evaluateHand(cards) {
-  const ranks = cards.map(c => c.rank);
-  const rankCounts = {};
-  ranks.forEach(rank => {
-    rankCounts[rank] = (rankCounts[rank] || 0) + 1;
-  });
-  
-  const counts = Object.values(rankCounts).sort((a, b) => b - a);
-  const flush = isFlush(cards);
-  const straight = isStraight(ranks);
-  
-  if (straight && flush) return 8; // Straight Flush
-  if (counts[0] === 4) return 7; // Four of a Kind
-  if (counts[0] === 3 && counts[1] === 2) return 6; // Full House
-  if (flush) return 5; // Flush
-  if (straight) return 4; // Straight
-  if (counts[0] === 3) return 3; // Three of a Kind
-  if (counts[0] === 2 && counts[1] === 2) return 2; // Two Pair
-  if (counts[0] === 2) return 1; // Pair
-  return 0; // High Card
-}
-
 const lobbies = new Map();
+const gameTimers = new Map();
 
 module.exports = {
   name: 'holdem',
@@ -95,7 +40,6 @@ module.exports = {
   async execute(message, args) {
     const userId = message.author.id;
     
-    // Verificar se já tem lobby ativo
     for (let [lobbyId, lobby] of lobbies) {
       if (lobby.leader === userId && lobby.status === 'waiting') {
         return message.reply('❌ Você já tem um lobby ativo!');
@@ -122,13 +66,16 @@ module.exports = {
       leaderName: message.author.username,
       buyIn,
       players: [
-        { id: userId, name: message.author.username, coins: getUserCoins(userId), hand: [] }
+        { id: userId, name: message.author.username, coins: getUserCoins(userId), hand: [], stack: buyIn, bet: 0, folded: false }
       ],
       status: 'waiting',
       deck: [],
       communityCards: [],
       pot: buyIn,
-      phase: 'pre-flop'
+      phase: 'waiting',
+      currentPlayerIndex: 0,
+      smallBlind: Math.floor(buyIn / 20),
+      bigBlind: Math.floor(buyIn / 10)
     };
     
     lobbies.set(lobbyId, lobby);
@@ -186,17 +133,14 @@ module.exports.handleInteraction = async function(interaction) {
   if (action === 'join') {
     const userId = interaction.user.id;
     
-    // Verificar se já tá no jogo
     if (lobby.players.some(p => p.id === userId)) {
       return interaction.reply({ content: '❌ Você já está neste jogo!', ephemeral: true });
     }
     
-    // Verificar se tá cheio
     if (lobby.players.length >= 4) {
       return interaction.reply({ content: '❌ O jogo está cheio!', ephemeral: true });
     }
     
-    // Verificar se tem moedas
     const userCoins = getUserCoins(userId);
     if (userCoins < lobby.buyIn) {
       return interaction.reply({ 
@@ -211,8 +155,9 @@ module.exports.handleInteraction = async function(interaction) {
       name: interaction.user.username,
       coins: getUserCoins(userId),
       hand: [],
-      folded: false,
-      currentBet: 0
+      stack: lobby.buyIn,
+      bet: 0,
+      folded: false
     });
     lobby.pot += lobby.buyIn;
     
@@ -230,7 +175,7 @@ module.exports.handleInteraction = async function(interaction) {
         },
         {
           name: 'ℹ️ Informações',
-          value: `${lobby.players.length}/4 jogadores\n${lobby.status === 'waiting' ? 'Aguardando...' : 'Em andamento'}`,
+          value: `${lobby.players.length}/4 jogadores`,
           inline: false
         }
       )
@@ -257,66 +202,11 @@ module.exports.handleInteraction = async function(interaction) {
     
     await interaction.update({ embeds: [embed], components: [row1, row2] });
     
-  } else if (action === 'start') {
-    if (interaction.user.id !== lobby.leader) {
-      return interaction.reply({ content: '❌ Apenas o líder pode iniciar!', ephemeral: true });
-    }
-    
-    if (lobby.players.length < 2) {
-      return interaction.reply({ content: '❌ Precisa de pelo menos 2 jogadores!', ephemeral: true });
-    }
-    
-    lobby.status = 'playing';
-    lobby.deck = createDeck();
-    
-    // Distribuir cartas
-    for (let player of lobby.players) {
-      player.hand = [lobby.deck.pop(), lobby.deck.pop()];
-      player.folded = false;
-      player.currentBet = 0;
-    }
-    
-    const embed = new EmbedBuilder()
-      .setTitle('🎰 Texas Hold\'em - Começou!')
-      .setColor(0xFF6600)
-      .setDescription(`**Pote Total:** ${lobby.pot} moedas`)
-      .addFields(
-        {
-          name: '🃏 Community Cards',
-          value: 'Flop em breve...',
-          inline: false
-        },
-        {
-          name: '👥 Jogadores',
-          value: lobby.players.map((p, i) => `${i + 1}. ${p.name} - 2 cartas`).join('\n'),
-          inline: false
-        }
-      );
-    
-    // Mostrar cartas pra cada um
-    for (let player of lobby.players) {
-      try {
-        const dmEmbed = new EmbedBuilder()
-          .setTitle('🎰 Suas Cartas - Texas Hold\'em')
-          .setColor(0x00AA00)
-          .setDescription(`🃏 Cartas: ${player.hand[0].toString()} ${player.hand[1].toString()}\n\nPote: ${lobby.pot} moedas`)
-          .setFooter({ text: `Aguardando outros jogadores...` });
-        
-        const user = await interaction.client.users.fetch(player.id);
-        await user.send({ embeds: [dmEmbed] });
-      } catch (err) {
-        console.log(`Erro ao enviar DM para ${player.name}`);
-      }
-    }
-    
-    await interaction.update({ embeds: [embed], components: [] });
-    
   } else if (action === 'cancel') {
     if (interaction.user.id !== lobby.leader) {
       return interaction.reply({ content: '❌ Apenas o líder pode cancelar o lobby!', ephemeral: true });
     }
     
-    // Devolver moedas para todos
     for (let player of lobby.players) {
       addCoins(player.id, lobby.buyIn);
     }
@@ -329,5 +219,211 @@ module.exports.handleInteraction = async function(interaction) {
       .setDescription('O lobby foi cancelado pelo líder.\n\n✅ Moedas devolvidas para todos os jogadores!');
     
     await interaction.update({ embeds: [embed], components: [] });
+    
+  } else if (action === 'start') {
+    if (interaction.user.id !== lobby.leader) {
+      return interaction.reply({ content: '❌ Apenas o líder pode iniciar!', ephemeral: true });
+    }
+    
+    if (lobby.players.length < 2) {
+      return interaction.reply({ content: '❌ Precisa de pelo menos 2 jogadores!', ephemeral: true });
+    }
+    
+    lobby.status = 'playing';
+    lobby.deck = createDeck();
+    lobby.phase = 'preflop';
+    
+    // Distribuir cartas
+    for (let player of lobby.players) {
+      player.hand = [lobby.deck.pop(), lobby.deck.pop()];
+      player.folded = false;
+      player.bet = 0;
+    }
+    
+    const embed = new EmbedBuilder()
+      .setTitle('🎰 Texas Hold\'em - Começou!')
+      .setColor(0xFF6600)
+      .setDescription(`**Fase:** Pre-Flop\n**Pote:** ${lobby.pot} moedas\n\n⏳ Bet em breve...`);
+    
+    for (let player of lobby.players) {
+      try {
+        const dmEmbed = new EmbedBuilder()
+          .setTitle('🎰 Suas Cartas - Texas Hold\'em')
+          .setColor(0x00AA00)
+          .setDescription(`🃏 Cartas: ${player.hand[0].toString()} ${player.hand[1].toString()}`);
+        
+        const user = await interaction.client.users.fetch(player.id);
+        await user.send({ embeds: [dmEmbed] });
+      } catch (err) {
+        console.log(`Erro ao enviar DM para ${player.name}`);
+      }
+    }
+    
+    await interaction.update({ embeds: [embed], components: [] });
+    
+    // Iniciar o jogo com delay
+    setTimeout(() => startBetting(interaction.client, lobby), 2000);
+  } else if (action === 'check') {
+    const player = lobby.players[lobby.currentPlayerIndex];
+    if (interaction.user.id !== player.id) {
+      return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
+    }
+    player.folded = false;
+    await interaction.reply({ content: '✅ Check!', ephemeral: true });
+    advancePhase(interaction.client, lobby);
+    
+  } else if (action === 'fold') {
+    const player = lobby.players[lobby.currentPlayerIndex];
+    if (interaction.user.id !== player.id) {
+      return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
+    }
+    player.folded = true;
+    await interaction.reply({ content: '✅ Folded!', ephemeral: true });
+    advancePhase(interaction.client, lobby);
   }
 };
+
+async function startBetting(client, lobby) {
+  lobby.currentPlayerIndex = 0;
+  showBettingRound(client, lobby);
+}
+
+async function showBettingRound(client, lobby) {
+  // Pular players folded
+  while (lobby.players[lobby.currentPlayerIndex]?.folded) {
+    lobby.currentPlayerIndex++;
+  }
+  
+  if (lobby.currentPlayerIndex >= lobby.players.length) {
+    advancePhase(client, lobby);
+    return;
+  }
+  
+  const player = lobby.players[lobby.currentPlayerIndex];
+  const channelId = lobby.messageChannelId;
+  
+  try {
+    const user = await client.users.fetch(player.id);
+    const dmEmbed = new EmbedBuilder()
+      .setTitle(`🎰 Sua Vez - ${lobby.phase.toUpperCase()}`)
+      .setColor(0xFF6600)
+      .setDescription(`**Suas Cartas:** ${player.hand[0]} ${player.hand[1]}\n**Pote:** ${lobby.pot}\n**Seu Stack:** ${player.stack}`);
+    
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`holdem_check_${lobby.id}`)
+        .setLabel('Check')
+        .setStyle(ButtonStyle.Primary),
+      new ButtonBuilder()
+        .setCustomId(`holdem_fold_${lobby.id}`)
+        .setLabel('Fold')
+        .setStyle(ButtonStyle.Danger)
+    );
+    
+    await user.send({ embeds: [dmEmbed], components: [row] });
+  } catch (err) {
+    console.log(`Erro ao enviar DM para ${player.name}`);
+  }
+}
+
+async function advancePhase(client, lobby) {
+  lobby.currentPlayerIndex++;
+  
+  if (lobby.currentPlayerIndex >= lobby.players.length || lobby.players.filter(p => !p.folded).length <= 1) {
+    // Próxima fase
+    switch(lobby.phase) {
+      case 'preflop':
+        lobby.phase = 'flop';
+        lobby.communityCards = [lobby.deck.pop(), lobby.deck.pop(), lobby.deck.pop()];
+        showPhase(client, lobby);
+        break;
+      case 'flop':
+        lobby.phase = 'turn';
+        lobby.communityCards.push(lobby.deck.pop());
+        showPhase(client, lobby);
+        break;
+      case 'turn':
+        lobby.phase = 'river';
+        lobby.communityCards.push(lobby.deck.pop());
+        showPhase(client, lobby);
+        break;
+      case 'river':
+        endGame(client, lobby);
+        break;
+    }
+  } else {
+    showBettingRound(client, lobby);
+  }
+}
+
+async function showPhase(client, lobby) {
+  const cardsStr = lobby.communityCards.map(c => c.toString()).join(' ');
+  
+  const activePlayers = lobby.players.filter(p => !p.folded);
+  if (activePlayers.length === 1) {
+    endGame(client, lobby);
+    return;
+  }
+  
+  lobby.currentPlayerIndex = 0;
+  
+  for (let player of lobby.players) {
+    if (!player.folded) {
+      try {
+        const user = await client.users.fetch(player.id);
+        const dmEmbed = new EmbedBuilder()
+          .setTitle(`🎰 ${lobby.phase.toUpperCase()}`)
+          .setColor(0xFF6600)
+          .setDescription(`**Community Cards:** ${cardsStr}\n**Suas Cartas:** ${player.hand[0]} ${player.hand[1]}\n**Pote:** ${lobby.pot}`);
+        await user.send({ embeds: [dmEmbed] });
+      } catch (err) {}
+    }
+  }
+  
+  setTimeout(() => showBettingRound(client, lobby), 2000);
+}
+
+async function endGame(client, lobby) {
+  const activePlayers = lobby.players.filter(p => !p.folded);
+  
+  if (activePlayers.length === 1) {
+    // Alguém venceu por fold
+    const winner = activePlayers[0];
+    addCoins(winner.id, lobby.pot);
+    
+    const embed = new EmbedBuilder()
+      .setTitle('🏆 Jogo Encerrado!')
+      .setColor(0xFFD700)
+      .setDescription(`**Vencedor:** ${winner.name}\n**Todos os outros fizeram fold!**\n**Ganhos:** ${lobby.pot} moedas`);
+    
+    for (let player of lobby.players) {
+      try {
+        const user = await client.users.fetch(player.id);
+        await user.send({ embeds: [embed] });
+      } catch (err) {}
+    }
+  } else {
+    // Showdown
+    const embed = new EmbedBuilder()
+      .setTitle('🏆 SHOWDOWN!')
+      .setColor(0xFFD700)
+      .setDescription(`**Community:** ${lobby.communityCards.map(c => c.toString()).join(' ')}\n\n` +
+        activePlayers.map(p => `${p.name}: ${p.hand[0]} ${p.hand[1]}`).join('\n') +
+        `\n\n**Pote:** ${lobby.pot}`);
+    
+    for (let player of lobby.players) {
+      try {
+        const user = await client.users.fetch(player.id);
+        await user.send({ embeds: [embed] });
+      } catch (err) {}
+    }
+    
+    // Simplicidade: split the pot entre todos
+    const share = Math.floor(lobby.pot / activePlayers.length);
+    for (let player of activePlayers) {
+      addCoins(player.id, share);
+    }
+  }
+  
+  lobbies.delete(lobby.id);
+}
