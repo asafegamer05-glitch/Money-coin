@@ -35,7 +35,7 @@ module.exports = {
       
       const embed = new EmbedBuilder()
         .setTitle('✅ VIP Adicionado!')
-        .setColor(0xFFFF99)
+        .setColor(0xCC6600)
         .setDescription(`${targetUser} agora é **VIP**! 🌟`)
         .addFields(
           { name: '👤 Usuário', value: targetUser.tag, inline: true },

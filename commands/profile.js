@@ -23,7 +23,7 @@ module.exports = {
         name: `Perfil de ${targetUser.username}`,
         iconURL: targetUser.displayAvatarURL({ dynamic: true })
       })
-      .setColor(vip ? 0xFFFF99 : 0x3498db)
+      .setColor(vip ? 0xCC6600 : 0x3498db)
       .addFields(
         { name: '🆔 ID', value: `\`${userId}\``, inline: true },
         { name: '👤 Nome', value: `${targetUser.username}`, inline: true },
