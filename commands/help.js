@@ -3,7 +3,8 @@ const { EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder } = require('dis
 const commands = {
   economia: [
     { name: 'C!coins', description: 'Mostra quantas moedas você tem' },
-    { name: 'C!daily', description: 'Receba sua recompensa diária (500 ou 1000 se VIP)' },
+    { name: 'C!daily', description: 'Receba sua recompensa diária (500 ou 1000 se VIP) - 24h cooldown' },
+    { name: 'C!work', description: 'Trabalhe e ganhe 100-350 moedas - 1h cooldown' },
     { name: 'C!profile [@user]', description: 'Mostra seu perfil ou de outro usuário' },
     { name: 'C!rank', description: 'Mostra o ranking global de moedas' }
   ],
