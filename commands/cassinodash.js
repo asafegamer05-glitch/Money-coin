@@ -15,7 +15,7 @@ function readEconomyData() {
 module.exports = {
   name: 'cassinodash',
   aliases: ['cassino-dash', 'casinodash', 'cdashboard'],
-  description: 'Dashboard do cassino (apenas para o dono)',
+  description: 'Dashboard do cassino com status dos jogos e jogadores em andamento',
   
   async execute(message, args) {
     // Verificar se é o dono
@@ -121,6 +121,32 @@ module.exports = {
           )
           .setFooter({ text: 'Money Coin Bot | Dashboard' });
       } else if (category === 'games') {
+        // Status dos jogos - contar jogos em execução
+        let bjGames = 0, holdemGames = 0, pokerGames = 0;
+        
+        // Procurar comandos com jogos ativos
+        const commands = client.commands;
+        if (commands.has('blackjack')) {
+          const bjCommand = commands.get('blackjack');
+          if (bjCommand._activeGames) {
+            bjGames = bjCommand._activeGames.size || 0;
+          }
+        }
+        if (commands.has('holdem')) {
+          const holdemCommand = commands.get('holdem');
+          if (holdemCommand._lobbies) {
+            holdemGames = holdemCommand._lobbies.size || 0;
+          }
+        }
+        if (commands.has('poker')) {
+          const pokerCommand = commands.get('poker');
+          if (pokerCommand._activeGames) {
+            pokerGames = pokerCommand._activeGames.size || 0;
+          }
+        }
+
+        const jogosEmAndamento = bjGames + holdemGames + pokerGames;
+
         // Status dos jogos
         embed = new EmbedBuilder()
           .setTitle('🎮 STATUS DOS JOGOS')
@@ -131,7 +157,9 @@ module.exports = {
               name: '✅ GAMES EM META (Hype)',
               value: 
                 `🎰 **Slot Machine** - Jogo clássico de cassino\n` +
-                `🪙 **Coinflip** - Cara ou coroa simples`,
+                `🪙 **Coinflip** - Cara ou coroa simples\n` +
+                `🃏 **Poker Video** - Video Poker com seleção de cartas\n` +
+                `🎡 **Hold'em** - Texas Hold'em multiplayer`,
               inline: false
             },
             {
@@ -142,11 +170,12 @@ module.exports = {
               inline: false
             },
             {
-              name: '📈 OUTROS GAMES',
+              name: '🎯 JOGOS EM ANDAMENTO',
               value: 
-                `🎡 **Roleta** - Vermelho, preto ou verde\n` +
-                `🃏 **Blackjack Bot** - Modo contra bot\n` +
-                `🃏 **Blackjack PvP** - Modo multijogador`,
+                `🃏 Blackjack: **${bjGames} jogo(s)**\n` +
+                `🎡 Hold'em: **${holdemGames} lobby(s)**\n` +
+                `🃏 Video Poker: **${pokerGames} jogo(s)**\n` +
+                `📊 Total: **${jogosEmAndamento} jogo(s)**`,
               inline: false
             }
           )
