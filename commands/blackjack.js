@@ -142,7 +142,7 @@ module.exports = {
   aliases: ['bj', '21'],
   description: 'Jogue Blackjack contra o bot ou contra outro jogador!',
   
-  execute(message, args) {
+  execute: async function(message, args) {
     const userId = message.author.id;
 
     if (activeGames.has(userId)) {
@@ -188,7 +188,7 @@ module.exports = {
       const game = new BlackjackGame(userId, 'bot', bet, 'bot');
       activeGames.set(userId, game);
 
-      sendGameEmbed(message, game);
+      await sendGameEmbed(message, game);
     } else if (mode === 'pvp') {
       const opponent = message.mentions.users.first();
       const bet = parseInt(args[2]);
@@ -231,7 +231,7 @@ module.exports = {
       activeGames.set(userId, game);
       activeGames.set(opponent.id, game);
 
-      sendGameEmbed(message, game);
+      await sendGameEmbed(message, game);
     }
   }
 };
@@ -313,14 +313,15 @@ async function sendGameEmbed(message, game, gameMessage = null) {
     .setFooter({ text: 'Hit = Pegar carta | Stand = Parar' })
     .setTimestamp();
 
+  const currentPlayerId = game.currentTurn || game.player1Id;
   const row = new ActionRowBuilder()
     .addComponents(
       new ButtonBuilder()
-        .setCustomId(`bj_hit_${game.player1Id}`)
+        .setCustomId(`bj_hit_${currentPlayerId}`)
         .setLabel('HIT 🎴')
         .setStyle(ButtonStyle.Primary),
       new ButtonBuilder()
-        .setCustomId(`bj_stand_${game.player1Id}`)
+        .setCustomId(`bj_stand_${currentPlayerId}`)
         .setLabel('STAND ✋')
         .setStyle(ButtonStyle.Danger)
     );
