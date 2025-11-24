@@ -322,39 +322,49 @@ async function sendGameEmbed(message, game) {
 
   const reply = await message.reply({ embeds: [embed], components: [row] });
 
+  const player1Id = game.player1Id;
   const collector = reply.createMessageComponentCollector({ time: 120000 });
 
   collector.on('collect', async interaction => {
-    const game = activeGames.get(game.player1Id);
-    if (!game) return;
+    const currentGame = activeGames.get(player1Id);
+    if (!currentGame) return;
 
     const [action, , playerId] = interaction.customId.split('_');
 
-    if (interaction.user.id !== game.currentTurn) {
+    if (interaction.user.id !== currentGame.currentTurn && currentGame.mode !== 'bot') {
       return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
     }
 
-    if (action === 'hit') {
-      game.hit(interaction.user.id);
-    } else if (action === 'stand') {
-      game.stand(interaction.user.id);
+    if (currentGame.mode === 'bot' && interaction.user.id !== player1Id) {
+      return interaction.reply({ content: '❌ Você não está nesse jogo!', ephemeral: true });
     }
 
-    await interaction.deferUpdate();
-    collector.stop();
-    sendGameEmbed(message, game);
+    if (action === 'hit') {
+      currentGame.hit(interaction.user.id);
+    } else if (action === 'stand') {
+      currentGame.stand(interaction.user.id);
+    }
+
+    if (currentGame.mode === 'bot' && currentGame.isGameOver()) {
+      await interaction.deferUpdate();
+      collector.stop();
+    } else {
+      await interaction.deferUpdate();
+    }
+    
+    sendGameEmbed(message, currentGame);
   });
 
   collector.on('end', () => {
-    if (activeGames.has(game.player1Id)) {
-      const game = activeGames.get(game.player1Id);
-      addCoins(game.player1Id, game.bet);
-      if (game.mode === 'pvp') {
-        addCoins(game.player2Id, game.bet);
+    if (activeGames.has(player1Id)) {
+      const currentGame = activeGames.get(player1Id);
+      addCoins(currentGame.player1Id, currentGame.bet);
+      if (currentGame.mode === 'pvp') {
+        addCoins(currentGame.player2Id, currentGame.bet);
       }
-      activeGames.delete(game.player1Id);
-      if (game.mode === 'pvp') {
-        activeGames.delete(game.player2Id);
+      activeGames.delete(currentGame.player1Id);
+      if (currentGame.mode === 'pvp') {
+        activeGames.delete(currentGame.player2Id);
       }
       message.channel.send('⏱️ Tempo esgotado! Apostas devolvidas.');
     }
