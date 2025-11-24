@@ -157,8 +157,6 @@ module.exports = {
               name: '✅ GAMES EM META (Hype)',
               value: 
                 `🎰 **Slot Machine** - Jogo clássico de cassino\n` +
-                `🪙 **Coinflip** - Cara ou coroa simples\n` +
-                `🃏 **Poker Video** - Video Poker com seleção de cartas\n` +
                 `🎡 **Hold'em** - Texas Hold'em multiplayer`,
               inline: false
             },
