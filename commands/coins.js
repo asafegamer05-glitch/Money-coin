@@ -6,21 +6,23 @@ module.exports = {
   aliases: ['money', 'saldo', 'moedas','dinheiro','atm','dindin'],
   description: 'Mostra quantas moedas você tem',
   execute: (message, args) => {
-    const coins = getUserCoins(message.author.id);
+    // Verificar se há menção
+    const targetUser = message.mentions.users.first() || message.author;
+    const coins = getUserCoins(targetUser.id);
     
     // Criando o embed
     const embed = new EmbedBuilder()
       .setColor('#FFD700')
       .setTitle('💰 Saldo de Moedas')
-      .setDescription(`${message.author.username}, você tem **${coins} moedas**!`)
-      .setThumbnail(message.author.displayAvatarURL({ dynamic: true }))
+      .setDescription(`${targetUser.username} tem **${coins} moedas**!`)
+      .setThumbnail(targetUser.displayAvatarURL({ dynamic: true }))
       .addFields(
-        { name: '👤 Usuário', value: message.author.tag, inline: true },
-        { name: '🆔 ID', value: message.author.id, inline: true },
+        { name: '👤 Usuário', value: targetUser.tag, inline: true },
+        { name: '🆔 ID', value: targetUser.id, inline: true },
         { name: '💰 Saldo', value: `${coins} moedas`, inline: true }
       )
       .setFooter({
-        text: `Comando executado por ${message.author.tag}`,
+        text: `Consultado por ${message.author.tag}`,
         iconURL: message.author.displayAvatarURL({ dynamic: true })
       })
       .setTimestamp();
