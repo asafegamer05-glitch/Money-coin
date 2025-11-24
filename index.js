@@ -44,6 +44,53 @@ if (!token) {
 const prefix = 'C!';
 
 client.on('messageCreate', message => {
+  // Verificar se o bot foi mencionado
+  if (message.mentions.has(client.user) && !message.author.bot) {
+    const { EmbedBuilder } = require('discord.js');
+    
+    const aboutEmbed = new EmbedBuilder()
+      .setTitle('👋 Olá! Sou o Money Coin Bot')
+      .setColor(0xFFD700)
+      .setDescription('Um bot de economia e cassino para Discord!')
+      .addFields(
+        {
+          name: '🎮 Funcionalidades',
+          value: 
+            '💰 Sistema de economia com moedas\n' +
+            '🎰 Jogos de cassino (slot, coinflip, roleta, blackjack)\n' +
+            '⭐ Sistema VIP com benefícios\n' +
+            '🏆 Ranking global de moedas',
+          inline: false
+        },
+        {
+          name: '📝 Prefixo',
+          value: `\`${prefix}\` (exemplo: \`${prefix}help\`)`,
+          inline: false
+        },
+        {
+          name: '👨‍💻 Criador: asafgamer_123',
+          value: 
+            '🤖 Gosta de programar bots e fazer jogos\n' +
+            '🎵 Fez músicas algumas vezes\n' +
+            '🚪 Bateu recorde mundial em **"Doors but kinda Cheap and Shorter"**\n' +
+            '⚠️ Perdeu o recorde para um adm que ganhou usando poder de adm 😭',
+          inline: false
+        },
+        {
+          name: '📖 Como usar',
+          value: `Digite \`${prefix}help\` para ver todos os comandos disponíveis!`,
+          inline: false
+        }
+      )
+      .setFooter({
+        text: 'Money Coin Bot | Feito com ❤️',
+        iconURL: client.user.displayAvatarURL()
+      })
+      .setTimestamp();
+
+    return message.reply({ embeds: [aboutEmbed] });
+  }
+
   if (!message.content.startsWith(prefix) || message.author.bot) return;
 
   const args = message.content.slice(prefix.length).trim().split(/ +/);
