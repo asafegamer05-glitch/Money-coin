@@ -205,7 +205,10 @@ module.exports = {
 module.exports.handleInteraction = async function(interaction) {
   if (!interaction.customId.startsWith('poker_')) return;
   
-  const [action, userId, index] = interaction.customId.split('_');
+  const parts = interaction.customId.split('_');
+  const action = parts[1]; // 'toggle' ou 'deal'
+  const userId = parts[2]; // ID do usuário
+  const index = parts[3]; // índice da carta (se existir)
   
   if (interaction.user.id !== userId) {
     return interaction.reply({ content: '❌ Este jogo não é seu!', ephemeral: true });
