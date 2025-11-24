@@ -10,6 +10,7 @@ module.exports = {
       { name: 'C!coins', description: 'Mostra quantas moedas você tem' },
       { name: 'C!daily', description: 'Receba sua recompensa diária (500 moedas)' },
       { name: 'C!admin', description: 'Painel de admin (apenas para o dono)' },
+      { name: 'C!setvip add/remove @user', description: 'Adicionar/remover VIP (apenas para o dono)' },
       { name: 'C!slot [valor]', description: 'Jogue no caça-níqueis' },
       { name: 'C!coinflip [cara/coroa] [valor]', description: 'Aposte em cara ou coroa' },
       { name: 'C!roleta [vermelho/preto/verde] [valor]', description: 'Jogue na roleta' },
