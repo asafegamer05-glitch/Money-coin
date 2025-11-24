@@ -57,8 +57,11 @@ module.exports = {
       .setTitle('🎁 Recompensa Diária Coletada!')
       .setColor(0x00ff80)
       .setDescription(
-        `Você ganhou **${dailyAmount} moedas** hoje!\n` +
-        `Agora você tem **${totalCoins} moedas**.`
+        vip 
+          ? `Como você tem VIP você ganhou **${dailyAmount} moedas**!\n` +
+            `Agora você tem **${totalCoins} moedas**.`
+          : `Você ganhou **${dailyAmount} moedas** hoje!\n` +
+            `Agora você tem **${totalCoins} moedas**.`
       )
       .setFooter({
         text: `Executado por ${message.author.username} • ${new Date().toLocaleTimeString()}`,
