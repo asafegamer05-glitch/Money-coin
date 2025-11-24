@@ -2,7 +2,6 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const { getUserCoins, removeCoins, addCoins } = require('../data/economy.js');
 
 const raffles = new Map(); // Raças ativas
-const menuSetup = new Map(); // Menu de setup de rifa
 
 const OWNER_ID = '1257311678891163722';
 
@@ -19,47 +18,53 @@ module.exports = {
         return message.reply('❌ Apenas o owner pode criar rifas!');
       }
 
-      // Criar menu de seleção de preço
-      const menuId = message.author.id + Date.now();
-      menuSetup.set(menuId, { price: 50, channel: message.channelId });
+      const ticketPrice = parseInt(args[1]);
+      if (!ticketPrice || ticketPrice < 1) {
+        return message.reply('❌ Uso: `C!rifa start <preço_ticket>`\nExemplo: `C!rifa start 100`');
+      }
+
+      const raffleId = message.author.id + Date.now();
+      const raffle = {
+        id: raffleId,
+        creator: message.author.id,
+        creatorName: message.author.username,
+        ticketPrice: ticketPrice,
+        participants: new Map(), // userId -> quantidade de tickets
+        totalTickets: 0,
+        pot: 0,
+        active: true,
+        channel: message.channelId
+      };
+
+      raffles.set(raffleId, raffle);
 
       const embed = new EmbedBuilder()
-        .setTitle('⚙️ Configurar Rifa')
+        .setTitle('🎟️ Nova Rifa Iniciada!')
         .setColor(0xFF00FF)
-        .setDescription('**Selecione o preço do ticket:**\n\n🎟️ Preço Atual: **50 moedas**')
-        .addFields(
-          { name: '📊 Como Funciona', value: 'Use os botões abaixo para ajustar o valor do ticket da rifa' }
-        );
+        .setDescription(`**Criada por:** ${message.author}\n**Preço do Ticket:** ${ticketPrice} moedas\n**Tickets Vendidos:** 0\n**Pote:** 0 moedas`);
 
-      const minusButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_minus_${menuId}`)
-        .setLabel('➖')
-        .setStyle(ButtonStyle.Danger);
+      const buyButton = new ButtonBuilder()
+        .setCustomId(`rifa_buy_${raffleId}`)
+        .setLabel('Comprar Ticket')
+        .setStyle(ButtonStyle.Success)
+        .setEmoji('🎟️');
 
-      const minusLargeButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_minus_10_${menuId}`)
-        .setLabel('➖ -10')
-        .setStyle(ButtonStyle.Danger);
+      const infoButton = new ButtonBuilder()
+        .setCustomId(`rifa_info_${raffleId}`)
+        .setLabel('Ver Info')
+        .setStyle(ButtonStyle.Primary)
+        .setEmoji('📊');
 
-      const plusButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_plus_${menuId}`)
-        .setLabel('➕')
-        .setStyle(ButtonStyle.Success);
+      const drawButton = new ButtonBuilder()
+        .setCustomId(`rifa_draw_${raffleId}`)
+        .setLabel('Sortear')
+        .setStyle(ButtonStyle.Danger)
+        .setEmoji('🎰');
 
-      const plusLargeButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_plus_10_${menuId}`)
-        .setLabel('➕ +10')
-        .setStyle(ButtonStyle.Success);
+      const row = new ActionRowBuilder().addComponents(buyButton, infoButton, drawButton);
+      const msg = await message.reply({ embeds: [embed], components: [row] });
 
-      const confirmButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_confirm_${menuId}`)
-        .setLabel('✅ Confirmar')
-        .setStyle(ButtonStyle.Primary);
-
-      const row1 = new ActionRowBuilder().addComponents(minusLargeButton, minusButton, plusButton, plusLargeButton);
-      const row2 = new ActionRowBuilder().addComponents(confirmButton);
-
-      await message.reply({ embeds: [embed], components: [row1, row2] });
+      raffle.messageId = msg.id;
       
       return;
     }
@@ -102,117 +107,7 @@ module.exports = {
   handleInteraction: async function(interaction, client) {
     if (!interaction.customId.startsWith('rifa_')) return;
 
-    const parts = interaction.customId.split('_');
-    const action = parts[1];
-    const raffleId = parts[parts.length - 1];
-
-    // Lidar com menu de setup
-    if (action === 'setup') {
-      const menuId = raffleId;
-      const setup = menuSetup.get(menuId);
-      
-      if (!setup) {
-        return interaction.reply({ content: '❌ Menu expirou!', ephemeral: true });
-      }
-
-      const setupAction = parts[2];
-
-      if (setupAction === 'minus') {
-        setup.price = Math.max(10, setup.price - 1);
-      } else if (setupAction === 'minus' && parts[3]) {
-        setup.price = Math.max(10, setup.price - 10);
-      } else if (setupAction === 'plus') {
-        setup.price += 1;
-      } else if (setupAction === 'plus' && parts[3]) {
-        setup.price += 10;
-      } else if (setupAction === 'confirm') {
-        // Criar a rifa
-        const newRaffleId = interaction.user.id + Date.now();
-        const raffle = {
-          id: newRaffleId,
-          creator: interaction.user.id,
-          creatorName: interaction.user.username,
-          ticketPrice: setup.price,
-          participants: new Map(),
-          totalTickets: 0,
-          pot: 0,
-          active: true,
-          channel: interaction.channelId
-        };
-
-        raffles.set(newRaffleId, raffle);
-        menuSetup.delete(menuId);
-
-        const embed = new EmbedBuilder()
-          .setTitle('🎟️ Nova Rifa Iniciada!')
-          .setColor(0xFF00FF)
-          .setDescription(`**Criada por:** <@${interaction.user.id}>\n**Preço do Ticket:** ${setup.price} moedas\n**Tickets Vendidos:** 0\n**Pote:** 0 moedas`);
-
-        const buyButton = new ButtonBuilder()
-          .setCustomId(`rifa_buy_${newRaffleId}`)
-          .setLabel('Comprar Ticket')
-          .setStyle(ButtonStyle.Success)
-          .setEmoji('🎟️');
-
-        const infoButton = new ButtonBuilder()
-          .setCustomId(`rifa_info_${newRaffleId}`)
-          .setLabel('Ver Info')
-          .setStyle(ButtonStyle.Primary)
-          .setEmoji('📊');
-
-        const drawButton = new ButtonBuilder()
-          .setCustomId(`rifa_draw_${newRaffleId}`)
-          .setLabel('Sortear')
-          .setStyle(ButtonStyle.Danger)
-          .setEmoji('🎰');
-
-        const row = new ActionRowBuilder().addComponents(buyButton, infoButton, drawButton);
-        const msg = await interaction.update({ embeds: [embed], components: [row] });
-
-        raffle.messageId = msg.id;
-        return;
-      }
-
-      // Atualizar o menu
-      const embed = new EmbedBuilder()
-        .setTitle('⚙️ Configurar Rifa')
-        .setColor(0xFF00FF)
-        .setDescription(`**Selecione o preço do ticket:**\n\n🎟️ Preço Atual: **${setup.price} moedas**`)
-        .addFields(
-          { name: '📊 Como Funciona', value: 'Use os botões abaixo para ajustar o valor do ticket da rifa' }
-        );
-
-      const minusButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_minus_${menuId}`)
-        .setLabel('➖')
-        .setStyle(ButtonStyle.Danger);
-
-      const minusLargeButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_minus_10_${menuId}`)
-        .setLabel('➖ -10')
-        .setStyle(ButtonStyle.Danger);
-
-      const plusButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_plus_${menuId}`)
-        .setLabel('➕')
-        .setStyle(ButtonStyle.Success);
-
-      const plusLargeButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_plus_10_${menuId}`)
-        .setLabel('➕ +10')
-        .setStyle(ButtonStyle.Success);
-
-      const confirmButton = new ButtonBuilder()
-        .setCustomId(`rifa_setup_confirm_${menuId}`)
-        .setLabel('✅ Confirmar')
-        .setStyle(ButtonStyle.Primary);
-
-      const row1 = new ActionRowBuilder().addComponents(minusLargeButton, minusButton, plusButton, plusLargeButton);
-      const row2 = new ActionRowBuilder().addComponents(confirmButton);
-
-      return interaction.update({ embeds: [embed], components: [row1, row2] });
-    }
-
+    const [, action, raffleId] = interaction.customId.split('_');
     const raffle = raffles.get(raffleId);
 
     if (!raffle) {
