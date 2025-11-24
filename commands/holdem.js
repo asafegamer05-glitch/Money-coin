@@ -161,7 +161,12 @@ module.exports = {
       .setLabel('Iniciar Jogo')
       .setStyle(ButtonStyle.Primary);
     
-    const row1 = new ActionRowBuilder().addComponents(joinButton);
+    const cancelButton = new ButtonBuilder()
+      .setCustomId(`holdem_cancel_${lobbyId}`)
+      .setLabel('Cancelar Lobby')
+      .setStyle(ButtonStyle.Danger);
+    
+    const row1 = new ActionRowBuilder().addComponents(joinButton, cancelButton);
     const row2 = new ActionRowBuilder().addComponents(startButton);
     
     await message.reply({ embeds: [embed], components: [row1, row2] });
@@ -237,13 +242,17 @@ module.exports.handleInteraction = async function(interaction) {
       .setStyle(ButtonStyle.Success)
       .setDisabled(lobby.players.length >= 4);
     
+    const cancelButton = new ButtonBuilder()
+      .setCustomId(`holdem_cancel_${lobbyId}`)
+      .setLabel('Cancelar Lobby')
+      .setStyle(ButtonStyle.Danger);
+    
     const startButton = new ButtonBuilder()
       .setCustomId(`holdem_start_${lobbyId}`)
       .setLabel('Iniciar Jogo')
-      .setStyle(ButtonStyle.Primary)
-      .setDisabled(interaction.user.id !== lobby.leader);
+      .setStyle(ButtonStyle.Primary);
     
-    const row1 = new ActionRowBuilder().addComponents(joinButton);
+    const row1 = new ActionRowBuilder().addComponents(joinButton, cancelButton);
     const row2 = new ActionRowBuilder().addComponents(startButton);
     
     await interaction.update({ embeds: [embed], components: [row1, row2] });
@@ -299,6 +308,25 @@ module.exports.handleInteraction = async function(interaction) {
         console.log(`Erro ao enviar DM para ${player.name}`);
       }
     }
+    
+    await interaction.update({ embeds: [embed], components: [] });
+    
+  } else if (action === 'cancel') {
+    if (interaction.user.id !== lobby.leader) {
+      return interaction.reply({ content: '❌ Apenas o líder pode cancelar o lobby!', ephemeral: true });
+    }
+    
+    // Devolver moedas para todos
+    for (let player of lobby.players) {
+      addCoins(player.id, lobby.buyIn);
+    }
+    
+    lobbies.delete(lobbyId);
+    
+    const embed = new EmbedBuilder()
+      .setTitle('❌ Lobby Cancelado')
+      .setColor(0xFF0000)
+      .setDescription('O lobby foi cancelado pelo líder.\n\n✅ Moedas devolvidas para todos os jogadores!');
     
     await interaction.update({ embeds: [embed], components: [] });
   }
