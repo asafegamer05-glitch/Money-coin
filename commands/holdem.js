@@ -244,12 +244,15 @@ module.exports = {
 module.exports.handleInteraction = async function(interaction) {
   if (!interaction.customId.startsWith('holdem_')) return;
   
-  const [, action, lobbyId] = interaction.customId.split('_');
+  const parts = interaction.customId.split('_');
+  const lobbyId = parts[parts.length - 1]; // O lobby ID é sempre o último elemento
   const lobby = lobbies.get(lobbyId);
   
   if (!lobby) {
     return interaction.reply({ content: '❌ Este lobby não existe mais!', ephemeral: true });
   }
+  
+  const action = parts[1];
   
   if (action === 'join') {
     const userId = interaction.user.id;
@@ -422,8 +425,8 @@ module.exports.handleInteraction = async function(interaction) {
     await interaction.reply({ content: `✅ Call! +${amountNeeded} moedas`, ephemeral: true });
     advanceBetting(interaction.client, lobby);
     
-  } else if (action.startsWith('bet_')) {
-    const betAmount = parseInt(action.split('_')[1]);
+  } else if (action === 'bet') {
+    const betAmount = parseInt(parts[2]);
     const player = lobby.players[lobby.currentPlayerIndex];
     if (interaction.user.id !== player.id) {
       return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
@@ -439,8 +442,8 @@ module.exports.handleInteraction = async function(interaction) {
     await interaction.reply({ content: `✅ Bet ${betAmount} moedas!`, ephemeral: true });
     advanceBetting(interaction.client, lobby);
     
-  } else if (action.startsWith('raise_')) {
-    const raiseAmount = parseInt(action.split('_')[1]);
+  } else if (action === 'raise') {
+    const raiseAmount = parseInt(parts[2]);
     const player = lobby.players[lobby.currentPlayerIndex];
     if (interaction.user.id !== player.id) {
       return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
