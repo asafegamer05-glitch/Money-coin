@@ -10,9 +10,7 @@ class Card {
     this.rank = rank;
   }
 
-  get rankValue() {
-    const values = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, 'J': 11, 'Q': 12, 'K': 13, 'A': 14 };
-    return values[this.rank];
+  get rankValue() {    return values[this.rank];
   }
 
   toString() {
@@ -204,7 +202,9 @@ module.exports = {
   }
 };
 
-module.exports.handleButton = async function(interaction) {
+module.exports.handleInteraction = async function(interaction) {
+  if (!interaction.customId.startsWith('poker_')) return;
+  
   const [action, userId, index] = interaction.customId.split('_');
   
   if (interaction.user.id !== userId) {
@@ -216,7 +216,7 @@ module.exports.handleButton = async function(interaction) {
     return interaction.reply({ content: '❌ Jogo expirado!', ephemeral: true });
   }
   
-  if (action === 'poker' && interaction.customId.includes('toggle')) {
+  if (interaction.customId.includes('toggle')) {
     const cardIndex = parseInt(index);
     
     if (!game.toDiscard) game.toDiscard = new Set();
@@ -271,7 +271,7 @@ module.exports.handleButton = async function(interaction) {
     return interaction.update({ embeds: [embed], components: [row1, row2] });
   }
   
-  if (action === 'poker' && interaction.customId.includes('deal')) {
+  if (interaction.customId.includes('deal')) {
     if (!game.toDiscard) game.toDiscard = new Set();
     
     // Replace discarded cards
