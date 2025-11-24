@@ -1,5 +1,6 @@
 const { EmbedBuilder } = require('discord.js');
 const { getUserCoins, addCoins } = require('../data/economy.js');
+const { isVIP } = require('../data/vip.js');
 const fs = require('fs');
 const path = require('path');
 
@@ -23,8 +24,11 @@ module.exports = {
     const userId = message.author.id;
     const cooldown = readCooldown();
     const now = Date.now();
-    const reward = Math.floor(Math.random() * (350 - 100 + 1)) + 100;
-    const cooldownTime = 60 * 60 * 1000; // 1 hora
+    const vip = isVIP(userId);
+    const reward = vip 
+      ? Math.floor(Math.random() * (650 - 400 + 1)) + 400
+      : Math.floor(Math.random() * (350 - 100 + 1)) + 100;
+    const cooldownTime = vip ? 30 * 60 * 1000 : 60 * 60 * 1000; // VIP: 30 min, Normal: 1 hora
 
     if (cooldown[userId] && now - cooldown[userId] < cooldownTime) {
       const remaining = cooldownTime - (now - cooldown[userId]);
@@ -34,7 +38,7 @@ module.exports = {
       const embed = new EmbedBuilder()
         .setTitle('⛔ Você já trabalhou!')
         .setColor(0xff0000)
-        .setDescription(`Você já trabalhou recentemente!\n\nVolte em **${hours}h ${minutes}m**.`)
+        .setDescription(`Você já trabalhou recentemente!\n\nVolte em **${hours}h ${minutes}m**${vip ? ' (VIP: 30 min)' : ' (Normal: 1h)'}`.replace('0h ', ''))
         .setFooter({ 
           text: `Executado por ${message.author.username} • ${new Date().toLocaleTimeString()}`,
           iconURL: message.author.displayAvatarURL()
@@ -50,10 +54,10 @@ module.exports = {
     const totalCoins = getUserCoins(userId);
 
     const embed = new EmbedBuilder()
-      .setTitle('💼 Você trabalhou!')
-      .setColor(0x00ff80)
+      .setTitle(`💼 Você trabalhou!${vip ? ' ⭐' : ''}`)
+      .setColor(vip ? 0xFFD700 : 0x00ff80)
       .setDescription(
-        `Você ganhou **${reward} moedas** trabalhando!\n` +
+        `${vip ? '🌟 VIP BONUS! ' : ''}Você ganhou **${reward} moedas** trabalhando!\n` +
         `Agora você tem **${totalCoins} moedas**.`
       )
       .setFooter({

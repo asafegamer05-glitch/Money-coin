@@ -14,9 +14,10 @@ module.exports = {
         {
           name: '🌟 Benefícios VIP',
           value: 
-            '💰 **Daily 2x Maior**: Ganhe **1000 moedas** ao invés de 500 no `/daily`\n' +
-            '⭐ **Distintivo VIP**: Seu perfil ficará com cor especial\n' +
-            '🎁 Mais benefícios em breve!',
+            '💰 **Daily 2x Maior**: Ganhe **1000 moedas** ao invés de 500 no `C!daily`\n' +
+            '💼 **Work 2x Melhor**: Ganhe **400-650 moedas** ao invés de 100-350 no `C!work`\n' +
+            '⚡ **Work Cooldown 30min**: Ao invés de 1 hora\n' +
+            '⭐ **Distintivo VIP**: Seu perfil ficará com cor especial (amarelo claro)',
           inline: false
         },
         {
