@@ -462,6 +462,26 @@ module.exports.handleInteraction = async function(interaction) {
     lobby.lastAggressorIndex = lobby.currentPlayerIndex;
     await interaction.reply({ content: `✅ Raise para ${raiseAmount} moedas!`, ephemeral: true });
     advanceBetting(interaction.client, lobby);
+    
+  } else if (action === 'allin') {
+    const player = lobby.players[lobby.currentPlayerIndex];
+    if (interaction.user.id !== player.id) {
+      return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
+    }
+    if (player.stack <= 0) {
+      return interaction.reply({ content: '❌ Você não tem moedas para all-in!', ephemeral: true });
+    }
+    const allInAmount = player.stack;
+    const toAdd = allInAmount;
+    player.stack = 0;
+    player.currentBet += toAdd;
+    lobby.pot += toAdd;
+    if (player.currentBet > lobby.roundBet) {
+      lobby.roundBet = player.currentBet;
+      lobby.lastAggressorIndex = lobby.currentPlayerIndex;
+    }
+    await interaction.reply({ content: `✅ All-in com ${allInAmount} moedas! 🎰`, ephemeral: true });
+    advanceBetting(interaction.client, lobby);
   }
 };
 
@@ -513,7 +533,7 @@ async function showBettingRound(client, lobby) {
         .setCustomId(`holdem_check_${lobby.id}`)
         .setLabel('Check')
         .setStyle(ButtonStyle.Primary));
-      const betAmount = Math.min(100, player.stack);
+      const betAmount = Math.max(1, Math.min(100, player.stack));
       buttons.push(new ButtonBuilder()
         .setCustomId(`holdem_bet_${betAmount}_${lobby.id}`)
         .setLabel(`Bet ${betAmount}`)
@@ -523,15 +543,23 @@ async function showBettingRound(client, lobby) {
     // Raise inteligente
     let raiseAmount;
     if (lobby.roundBet === 0) {
-      raiseAmount = Math.min(200, player.stack); // 2x bet se nenhuma aposta foi feita
+      raiseAmount = Math.max(1, Math.min(200, player.stack)); // 2x bet se nenhuma aposta foi feita
     } else {
-      raiseAmount = Math.min(Math.floor(lobby.roundBet * 2), player.stack); // 2x da aposta atual
+      raiseAmount = Math.max(1, Math.min(Math.floor(lobby.roundBet * 2), player.stack)); // 2x da aposta atual
     }
     
     buttons.push(new ButtonBuilder()
       .setCustomId(`holdem_raise_${raiseAmount}_${lobby.id}`)
       .setLabel(`Raise ${raiseAmount}`)
       .setStyle(ButtonStyle.Secondary));
+    
+    // All-in button
+    if (player.stack > 0) {
+      buttons.push(new ButtonBuilder()
+        .setCustomId(`holdem_allin_${lobby.id}`)
+        .setLabel(`All-in (${player.stack})`)
+        .setStyle(ButtonStyle.Danger));
+    }
     
     const row1 = new ActionRowBuilder().addComponents(buttons.slice(0, 3));
     const row2 = new ActionRowBuilder().addComponents(buttons.slice(3));
