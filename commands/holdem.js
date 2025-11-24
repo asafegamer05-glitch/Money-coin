@@ -187,7 +187,7 @@ module.exports = {
       leaderName: message.author.username,
       buyIn,
       players: [
-        { id: userId, name: message.author.username, coins: getUserCoins(userId), hand: [], stack: buyIn, bet: 0, folded: false }
+        { id: userId, name: message.author.username, coins: getUserCoins(userId), hand: [], stack: buyIn, currentBet: 0, folded: false }
       ],
       status: 'waiting',
       deck: [],
@@ -195,8 +195,8 @@ module.exports = {
       pot: buyIn,
       phase: 'waiting',
       currentPlayerIndex: 0,
-      smallBlind: Math.floor(buyIn / 20),
-      bigBlind: Math.floor(buyIn / 10)
+      roundBet: 0,
+      lastAggressorIndex: -1
     };
     
     lobbies.set(lobbyId, lobby);
@@ -277,7 +277,7 @@ module.exports.handleInteraction = async function(interaction) {
       coins: getUserCoins(userId),
       hand: [],
       stack: lobby.buyIn,
-      bet: 0,
+      currentBet: 0,
       folded: false
     });
     lobby.pot += lobby.buyIn;
@@ -358,8 +358,11 @@ module.exports.handleInteraction = async function(interaction) {
     for (let player of lobby.players) {
       player.hand = [lobby.deck.pop(), lobby.deck.pop()];
       player.folded = false;
-      player.bet = 0;
+      player.currentBet = 0;
     }
+    
+    lobby.roundBet = 0;
+    lobby.lastAggressorIndex = -1;
     
     const embed = new EmbedBuilder()
       .setTitle('🎰 Texas Hold\'em - Começou!')
@@ -389,9 +392,11 @@ module.exports.handleInteraction = async function(interaction) {
     if (interaction.user.id !== player.id) {
       return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
     }
-    player.folded = false;
+    if (player.currentBet < lobby.roundBet) {
+      return interaction.reply({ content: '❌ Você precisa igualar a aposta ou fazer fold!', ephemeral: true });
+    }
     await interaction.reply({ content: '✅ Check!', ephemeral: true });
-    advancePhase(interaction.client, lobby);
+    advanceBetting(interaction.client, lobby);
     
   } else if (action === 'fold') {
     const player = lobby.players[lobby.currentPlayerIndex];
@@ -400,7 +405,58 @@ module.exports.handleInteraction = async function(interaction) {
     }
     player.folded = true;
     await interaction.reply({ content: '✅ Folded!', ephemeral: true });
-    advancePhase(interaction.client, lobby);
+    advanceBetting(interaction.client, lobby);
+    
+  } else if (action === 'call') {
+    const player = lobby.players[lobby.currentPlayerIndex];
+    if (interaction.user.id !== player.id) {
+      return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
+    }
+    const amountNeeded = lobby.roundBet - player.currentBet;
+    if (player.stack < amountNeeded) {
+      return interaction.reply({ content: `❌ Você não tem moedas suficientes! Precisa de ${amountNeeded}`, ephemeral: true });
+    }
+    player.stack -= amountNeeded;
+    player.currentBet = lobby.roundBet;
+    lobby.pot += amountNeeded;
+    await interaction.reply({ content: `✅ Call! +${amountNeeded} moedas`, ephemeral: true });
+    advanceBetting(interaction.client, lobby);
+    
+  } else if (action.startsWith('bet_')) {
+    const betAmount = parseInt(action.split('_')[1]);
+    const player = lobby.players[lobby.currentPlayerIndex];
+    if (interaction.user.id !== player.id) {
+      return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
+    }
+    if (player.stack < betAmount || betAmount <= 0) {
+      return interaction.reply({ content: '❌ Aposta inválida!', ephemeral: true });
+    }
+    player.stack -= betAmount;
+    player.currentBet = betAmount;
+    lobby.pot += betAmount;
+    lobby.roundBet = betAmount;
+    lobby.lastAggressorIndex = lobby.currentPlayerIndex;
+    await interaction.reply({ content: `✅ Bet ${betAmount} moedas!`, ephemeral: true });
+    advanceBetting(interaction.client, lobby);
+    
+  } else if (action.startsWith('raise_')) {
+    const raiseAmount = parseInt(action.split('_')[1]);
+    const player = lobby.players[lobby.currentPlayerIndex];
+    if (interaction.user.id !== player.id) {
+      return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
+    }
+    const totalNeeded = raiseAmount;
+    if (player.stack < totalNeeded || raiseAmount <= lobby.roundBet) {
+      return interaction.reply({ content: '❌ Raise deve ser maior que a aposta atual!', ephemeral: true });
+    }
+    const toAdd = totalNeeded - player.currentBet;
+    player.stack -= toAdd;
+    player.currentBet = totalNeeded;
+    lobby.pot += toAdd;
+    lobby.roundBet = totalNeeded;
+    lobby.lastAggressorIndex = lobby.currentPlayerIndex;
+    await interaction.reply({ content: `✅ Raise para ${totalNeeded} moedas!`, ephemeral: true });
+    advanceBetting(interaction.client, lobby);
   }
 };
 
@@ -421,59 +477,111 @@ async function showBettingRound(client, lobby) {
   }
   
   const player = lobby.players[lobby.currentPlayerIndex];
-  const channelId = lobby.messageChannelId;
   
   try {
     const user = await client.users.fetch(player.id);
     const dmEmbed = new EmbedBuilder()
       .setTitle(`🎰 Sua Vez - ${lobby.phase.toUpperCase()}`)
       .setColor(0xFF6600)
-      .setDescription(`**Suas Cartas:** ${player.hand[0]} ${player.hand[1]}\n**Pote:** ${lobby.pot}\n**Seu Stack:** ${player.stack}`);
+      .setDescription(`**Suas Cartas:** ${player.hand[0]} ${player.hand[1]}\n**Pote Total:** ${lobby.pot}\n**Seu Stack:** ${player.stack}\n**Aposta da Rodada:** ${lobby.roundBet}`);
     
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`holdem_check_${lobby.id}`)
-        .setLabel('Check')
-        .setStyle(ButtonStyle.Primary),
+    const buttons = [
       new ButtonBuilder()
         .setCustomId(`holdem_fold_${lobby.id}`)
         .setLabel('Fold')
         .setStyle(ButtonStyle.Danger)
-    );
+    ];
     
-    await user.send({ embeds: [dmEmbed], components: [row] });
+    if (player.currentBet >= lobby.roundBet && lobby.roundBet > 0) {
+      buttons.push(new ButtonBuilder()
+        .setCustomId(`holdem_check_${lobby.id}`)
+        .setLabel('Check')
+        .setStyle(ButtonStyle.Primary));
+    } else if (lobby.roundBet > 0) {
+      const amountNeeded = lobby.roundBet - player.currentBet;
+      buttons.push(new ButtonBuilder()
+        .setCustomId(`holdem_call_${lobby.id}`)
+        .setLabel(`Call (${amountNeeded})`)
+        .setStyle(ButtonStyle.Success));
+    } else {
+      buttons.push(new ButtonBuilder()
+        .setCustomId(`holdem_check_${lobby.id}`)
+        .setLabel('Check')
+        .setStyle(ButtonStyle.Primary));
+      buttons.push(new ButtonBuilder()
+        .setCustomId(`holdem_bet_100_${lobby.id}`)
+        .setLabel('Bet 100')
+        .setStyle(ButtonStyle.Success));
+    }
+    
+    buttons.push(new ButtonBuilder()
+      .setCustomId(`holdem_raise_${Math.floor(lobby.roundBet * 2)}_${lobby.id}`)
+      .setLabel(`Raise x2`)
+      .setStyle(ButtonStyle.Secondary));
+    
+    const row1 = new ActionRowBuilder().addComponents(buttons.slice(0, 3));
+    const row2 = new ActionRowBuilder().addComponents(buttons.slice(3));
+    
+    const components = row2.components.length > 0 ? [row1, row2] : [row1];
+    await user.send({ embeds: [dmEmbed], components });
   } catch (err) {
     console.log(`Erro ao enviar DM para ${player.name}`);
   }
 }
 
-async function advancePhase(client, lobby) {
+async function advanceBetting(client, lobby) {
   lobby.currentPlayerIndex++;
   
-  if (lobby.currentPlayerIndex >= lobby.players.length || lobby.players.filter(p => !p.folded).length <= 1) {
+  // Pular players folded
+  while (lobby.players[lobby.currentPlayerIndex]?.folded) {
+    lobby.currentPlayerIndex++;
+  }
+  
+  const activePlayers = lobby.players.filter(p => !p.folded);
+  
+  // Verificar se só falta um jogador ou se voltou ao agressor
+  if (activePlayers.length === 1 || (lobby.currentPlayerIndex >= lobby.players.length && lobby.lastAggressorIndex >= 0)) {
     // Próxima fase
-    switch(lobby.phase) {
-      case 'preflop':
-        lobby.phase = 'flop';
-        lobby.communityCards = [lobby.deck.pop(), lobby.deck.pop(), lobby.deck.pop()];
-        showPhase(client, lobby);
-        break;
-      case 'flop':
-        lobby.phase = 'turn';
-        lobby.communityCards.push(lobby.deck.pop());
-        showPhase(client, lobby);
-        break;
-      case 'turn':
-        lobby.phase = 'river';
-        lobby.communityCards.push(lobby.deck.pop());
-        showPhase(client, lobby);
-        break;
-      case 'river':
-        endGame(client, lobby);
-        break;
-    }
+    lobby.currentPlayerIndex = 0;
+    lobby.roundBet = 0;
+    for (let p of lobby.players) p.currentBet = 0;
+    advancePhase(client, lobby);
+  } else if (lobby.currentPlayerIndex >= lobby.players.length) {
+    lobby.currentPlayerIndex = 0;
+    showBettingRound(client, lobby);
   } else {
     showBettingRound(client, lobby);
+  }
+}
+
+async function advancePhase(client, lobby) {
+  const activePlayers = lobby.players.filter(p => !p.folded);
+  
+  if (activePlayers.length <= 1) {
+    endGame(client, lobby);
+    return;
+  }
+  
+  // Próxima fase
+  switch(lobby.phase) {
+    case 'preflop':
+      lobby.phase = 'flop';
+      lobby.communityCards = [lobby.deck.pop(), lobby.deck.pop(), lobby.deck.pop()];
+      showPhase(client, lobby);
+      break;
+    case 'flop':
+      lobby.phase = 'turn';
+      lobby.communityCards.push(lobby.deck.pop());
+      showPhase(client, lobby);
+      break;
+    case 'turn':
+      lobby.phase = 'river';
+      lobby.communityCards.push(lobby.deck.pop());
+      showPhase(client, lobby);
+      break;
+    case 'river':
+      endGame(client, lobby);
+      break;
   }
 }
 
