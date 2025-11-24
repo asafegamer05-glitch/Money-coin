@@ -17,6 +17,7 @@ module.exports = {
       { name: 'C!blackjack bot [valor]', description: 'Jogue Blackjack contra o bot' },
       { name: 'C!blackjack pvp @user [valor]', description: 'Jogue Blackjack contra outro jogador' },
       { name: 'C!profile [@user]', description: 'Mostra seu perfil ou de outro usuário' },
+      { name: 'C!vipinfo', description: 'Mostra como conseguir VIP e seus benefícios' },
       { name: 'C!help', description: 'Mostra este menu de comandos' }
     ];
 

@@ -1,5 +1,6 @@
 const { EmbedBuilder } = require('discord.js');
 const { getUserCoins, addCoins } = require('../data/economy.js');
+const { isVIP } = require('../data/vip.js');
 const fs = require('fs');
 const path = require('path');
 
@@ -24,7 +25,8 @@ module.exports = {
     const cooldown = readCooldown();
 
     const now = Date.now();
-    const dailyAmount = 500;
+    const vip = isVIP(userId);
+    const dailyAmount = vip ? 1000 : 500;
     const cooldownTime = 24 * 60 * 60 * 1000;
 
     if (cooldown[userId] && now - cooldown[userId] < cooldownTime) {
