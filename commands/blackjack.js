@@ -337,17 +337,24 @@ async function sendGameEmbed(message, game, gameMessage = null) {
   const collector = reply.createMessageComponentCollector({ time: 120000 });
 
   collector.on('collect', async interaction => {
+    try {
+      await interaction.deferUpdate();
+    } catch (err) {
+      console.error('Erro ao defer update:', err);
+      return;
+    }
+
     const currentGame = activeGames.get(player1Id);
     if (!currentGame) return;
 
     const [action, , playerId] = interaction.customId.split('_');
 
     if (interaction.user.id !== currentGame.currentTurn && currentGame.mode !== 'bot') {
-      return interaction.reply({ content: '❌ Não é sua vez!', ephemeral: true });
+      return;
     }
 
     if (currentGame.mode === 'bot' && interaction.user.id !== player1Id) {
-      return interaction.reply({ content: '❌ Você não está nesse jogo!', ephemeral: true });
+      return;
     }
 
     if (action === 'hit') {
@@ -356,13 +363,11 @@ async function sendGameEmbed(message, game, gameMessage = null) {
       currentGame.stand(interaction.user.id);
     }
 
-    await interaction.deferUpdate();
-    
     if (currentGame.isGameOver()) {
       collector.stop();
     }
     
-    sendGameEmbed(message, currentGame, reply);
+    await sendGameEmbed(message, currentGame, reply);
   });
 
   collector.on('end', () => {
