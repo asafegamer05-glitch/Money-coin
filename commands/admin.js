@@ -5,6 +5,7 @@ const path = require('path');
 
 const OWNER_ID = '1257311678891163722';
 const cooldownPath = path.join(__dirname, '../data/dailyCooldown.json');
+const workCooldownPath = path.join(__dirname, '../data/workCooldown.json');
 
 function readCooldown() {
   if (!fs.existsSync(cooldownPath)) fs.writeFileSync(cooldownPath, '{}');
@@ -13,6 +14,15 @@ function readCooldown() {
 
 function writeCooldown(data) {
   fs.writeFileSync(cooldownPath, JSON.stringify(data, null, 2));
+}
+
+function readWorkCooldown() {
+  if (!fs.existsSync(workCooldownPath)) fs.writeFileSync(workCooldownPath, '{}');
+  return JSON.parse(fs.readFileSync(workCooldownPath, 'utf8'));
+}
+
+function writeWorkCooldown(data) {
+  fs.writeFileSync(workCooldownPath, JSON.stringify(data, null, 2));
 }
 
 module.exports = {
@@ -33,6 +43,7 @@ module.exports = {
         { name: '💰 Dar Dinheiro', value: 'Use: `C!admin give @user valor`', inline: false },
         { name: '💸 Remover Dinheiro', value: 'Use: `C!admin remove @user valor`', inline: false },
         { name: '🔄 Resetar Daily', value: 'Use: `C!admin resetdaily @user`', inline: false },
+        { name: '💼 Resetar Work', value: 'Use: `C!admin workcooldown @user`', inline: false },
         { name: '📊 Ver Saldo', value: 'Use: `C!admin saldo @user`', inline: false },
         { name: '⚙️ Setar Saldo', value: 'Use: `C!admin set @user valor`', inline: false }
       )
@@ -109,6 +120,24 @@ module.exports = {
           .setTimestamp();
         
         return message.reply({ embeds: [resetEmbed] });
+
+      case 'workcooldown':
+      case 'resetwork':
+        if (!targetUser) {
+          return message.reply('❌ Use: `C!admin workcooldown @user`');
+        }
+        
+        const workCooldown = readWorkCooldown();
+        delete workCooldown[targetUser.id];
+        writeWorkCooldown(workCooldown);
+        
+        const workResetEmbed = new EmbedBuilder()
+          .setTitle('✅ Work Resetado!')
+          .setColor(0xffaa00)
+          .setDescription(`O cooldown do work de ${targetUser} foi resetado!`)
+          .setTimestamp();
+        
+        return message.reply({ embeds: [workResetEmbed] });
 
       case 'saldo':
       case 'balance':
