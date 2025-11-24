@@ -28,10 +28,27 @@ function addCoins(userId, amount) {
   data[userId] += amount;
   writeData(data);
 }
+
+// mktodo-Função pra setar moedas (admin)
+function setCoins(userId, amount) {
+  const data = readData();
+  data[userId] = amount;
+  writeData(data);
+}
+
+// mktodo-Função pra remover moedas
+function removeCoins(userId, amount) {
+  const data = readData();
+  if (!data[userId]) data[userId] = 0;
+  data[userId] -= amount;
+  if (data[userId] < 0) data[userId] = 0;
+  writeData(data);
+}
+
 // mktodo-demorei 1 hora pra fazer o código todo glr
 // asafgamer- parabéns mk
 // rt- mk ficou mt bom
 // luigi- slk mk tu é fera dms
 // astro- vlwwww mk, finalmente alguém que sabe fazer código de economia 
 // mktodo- vlw galera,tmj fml
-module.exports = { getUserCoins, addCoins };
+module.exports = { getUserCoins, addCoins, setCoins, removeCoins };
