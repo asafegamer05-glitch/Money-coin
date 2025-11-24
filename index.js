@@ -65,6 +65,22 @@ client.on('messageCreate', message => {
   }
 });
 
+// Event para buttons e select menus
+client.on('interactionCreate', async interaction => {
+  if (!interaction.isButton() && !interaction.isStringSelectMenu()) return;
+
+  // Procurar todos os comandos que têm handleInteraction
+  for (const command of client.commands.values()) {
+    if (command.handleInteraction) {
+      try {
+        command.handleInteraction(interaction, client);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+});
+
 client.login(token).catch(error => {
   console.error('❌ Erro ao fazer login:', error);
   process.exit(1);
