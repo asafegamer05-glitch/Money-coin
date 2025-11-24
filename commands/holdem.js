@@ -29,6 +29,127 @@ function getRankValue(rank) {
   return values[rank];
 }
 
+function evaluatePokerHand(cards) {
+  const ranks = cards.map(c => c.rank);
+  const rankCounts = {};
+  ranks.forEach(rank => {
+    rankCounts[rank] = (rankCounts[rank] || 0) + 1;
+  });
+
+  const counts = Object.values(rankCounts).sort((a, b) => b - a);
+  const rankValues = ranks.map(r => getRankValue(r)).sort((a, b) => b - a);
+  
+  // Flush
+  const suits = {};
+  cards.forEach(c => suits[c.suit] = (suits[c.suit] || 0) + 1);
+  const isFlush = Object.values(suits).some(c => c === 5);
+  
+  // Straight
+  const sortedUnique = [...new Set(rankValues)].sort((a, b) => a - b);
+  let isStraight = false;
+  let straightHigh = 0;
+  
+  if (sortedUnique.length >= 5) {
+    for (let i = 0; i <= sortedUnique.length - 5; i++) {
+      let straight = true;
+      for (let j = 1; j < 5; j++) {
+        if (sortedUnique[i + j] - sortedUnique[i + j - 1] !== 1) {
+          straight = false;
+          break;
+        }
+      }
+      if (straight) {
+        isStraight = true;
+        straightHigh = sortedUnique[i + 4];
+      }
+    }
+  }
+  
+  // Wheel (A-2-3-4-5)
+  if (sortedUnique.includes(14) && sortedUnique.includes(2) && sortedUnique.includes(3) && 
+      sortedUnique.includes(4) && sortedUnique.includes(5)) {
+    isStraight = true;
+    straightHigh = 5;
+  }
+  
+  const getHandRank = (counts) => {
+    if (counts[0] === 4) return 7; // Four of a kind
+    if (counts[0] === 3 && counts[1] === 2) return 6; // Full house
+    if (counts[0] === 3) return 3; // Three of a kind
+    if (counts[0] === 2 && counts[1] === 2) return 2; // Two pair
+    if (counts[0] === 2) return 1; // Pair
+    return 0; // High card
+  };
+
+  // Determine hand rank
+  if (isFlush && isStraight) {
+    return { rank: 8, type: 'Straight Flush', high: straightHigh, kickers: rankValues };
+  }
+  if (counts[0] === 4) {
+    return { rank: 7, type: 'Four of a Kind', high: getRankValue(Object.entries(rankCounts).find(([r, c]) => c === 4)[0]), kickers: rankValues };
+  }
+  if (counts[0] === 3 && counts[1] === 2) {
+    return { rank: 6, type: 'Full House', high: getRankValue(Object.entries(rankCounts).find(([r, c]) => c === 3)[0]), kickers: rankValues };
+  }
+  if (isFlush) {
+    return { rank: 5, type: 'Flush', high: rankValues[0], kickers: rankValues };
+  }
+  if (isStraight) {
+    return { rank: 4, type: 'Straight', high: straightHigh, kickers: rankValues };
+  }
+  if (counts[0] === 3) {
+    return { rank: 3, type: 'Three of a Kind', high: getRankValue(Object.entries(rankCounts).find(([r, c]) => c === 3)[0]), kickers: rankValues };
+  }
+  if (counts[0] === 2 && counts[1] === 2) {
+    return { rank: 2, type: 'Two Pair', high: rankValues[0], kickers: rankValues };
+  }
+  if (counts[0] === 2) {
+    return { rank: 1, type: 'Pair', high: getRankValue(Object.entries(rankCounts).find(([r, c]) => c === 2)[0]), kickers: rankValues };
+  }
+  return { rank: 0, type: 'High Card', high: rankValues[0], kickers: rankValues };
+}
+
+function getBestHand(holeCards, communityCards) {
+  const allCards = [...holeCards, ...communityCards];
+  
+  function combinations(arr, r) {
+    if (r === 1) return arr.map(v => [v]);
+    let result = [];
+    for (let i = 0; i < arr.length; i++) {
+      const head = arr[i];
+      const rest = combinations(arr.slice(i + 1), r - 1);
+      for (let combo of rest) {
+        result.push([head, ...combo]);
+      }
+    }
+    return result;
+  }
+  
+  const allCombos = combinations(allCards, 5);
+  let bestHand = null;
+  
+  for (let combo of allCombos) {
+    const handEval = evaluatePokerHand(combo);
+    if (!bestHand || compareHands(handEval, bestHand) > 0) {
+      bestHand = handEval;
+    }
+  }
+  
+  return bestHand;
+}
+
+function compareHands(hand1, hand2) {
+  if (hand1.rank !== hand2.rank) return hand1.rank - hand2.rank;
+  if (hand1.high !== hand2.high) return hand1.high - hand2.high;
+  
+  for (let i = 0; i < hand1.kickers.length; i++) {
+    if (hand1.kickers[i] !== hand2.kickers[i]) {
+      return hand1.kickers[i] - hand2.kickers[i];
+    }
+  }
+  return 0;
+}
+
 const lobbies = new Map();
 const gameTimers = new Map();
 
@@ -403,25 +524,32 @@ async function endGame(client, lobby) {
       } catch (err) {}
     }
   } else {
-    // Showdown
+    // Showdown - Comparar mãos
+    const playerHands = activePlayers.map(p => ({
+      player: p,
+      bestHand: getBestHand(p.hand, lobby.communityCards)
+    }));
+    
+    // Ordenar por melhor mão
+    playerHands.sort((a, b) => compareHands(b.bestHand, a.bestHand));
+    const winner = playerHands[0];
+    
+    addCoins(winner.player.id, lobby.pot);
+    
+    const resultStr = playerHands.map((ph, idx) => 
+      `${idx + 1}. **${ph.player.name}**: ${ph.bestHand.type}`
+    ).join('\n');
+    
     const embed = new EmbedBuilder()
-      .setTitle('🏆 SHOWDOWN!')
+      .setTitle('🏆 SHOWDOWN - RESULTADO!')
       .setColor(0xFFD700)
-      .setDescription(`**Community:** ${lobby.communityCards.map(c => c.toString()).join(' ')}\n\n` +
-        activePlayers.map(p => `${p.name}: ${p.hand[0]} ${p.hand[1]}`).join('\n') +
-        `\n\n**Pote:** ${lobby.pot}`);
+      .setDescription(`**Community:** ${lobby.communityCards.map(c => c.toString()).join(' ')}\n\n**Mãos:**\n${resultStr}\n\n🏆 **Vencedor:** ${winner.player.name}\n**Ganhos:** ${lobby.pot} moedas`);
     
     for (let player of lobby.players) {
       try {
         const user = await client.users.fetch(player.id);
         await user.send({ embeds: [embed] });
       } catch (err) {}
-    }
-    
-    // Simplicidade: split the pot entre todos
-    const share = Math.floor(lobby.pot / activePlayers.length);
-    for (let player of activePlayers) {
-      addCoins(player.id, share);
     }
   }
   
