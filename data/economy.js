@@ -1,0 +1,37 @@
+const fs = require('fs');
+const path = require('path');
+const filePath = path.join(__dirname, 'economy.json');
+
+// mktodo-Lê o arquivo, cria se não existir
+function readData() {
+  if (!fs.existsSync(filePath)) fs.writeFileSync(filePath, '{}');
+  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+// mktodo-Salva o arquivo
+function writeData(data) {
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
+}
+
+// mktodo-Função que cria automaticamente variável do usuário se não existir
+function getUserCoins(userId) {
+  const data = readData();
+  if (!data[userId]) data[userId] = 0; // mktodo-cria com 0 se não existir
+  writeData(data);
+  return data[userId];
+}
+
+// mktodo-Função pra adicionar ou remover moedas
+function addCoins(userId, amount) {
+  const data = readData();
+  if (!data[userId]) data[userId] = 0; // mktodo-garante que exista
+  data[userId] += amount;
+  writeData(data);
+}
+// mktodo-demorei 1 hora pra fazer o código todo glr
+// asafgamer- parabéns mk
+// rt- mk ficou mt bom
+// luigi- slk mk tu é fera dms
+// astro- vlwwww mk, finalmente alguém que sabe fazer código de economia 
+// mktodo- vlw galera,tmj fml
+module.exports = { getUserCoins, addCoins };
