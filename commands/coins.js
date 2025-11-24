@@ -1,5 +1,5 @@
 const { getUserCoins } = require('../data/economy');
-const { MessageEmbed } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
 
 module.exports = {
   name: 'coins',
@@ -9,19 +9,21 @@ module.exports = {
     const coins = getUserCoins(message.author.id);
     
     // Criando o embed
-    const embed = new MessageEmbed()
-      .setColor('#FFD700') // Cor dourada para combinar com moedas
+    const embed = new EmbedBuilder()
+      .setColor('#FFD700')
       .setTitle('💰 Saldo de Moedas')
       .setDescription(`${message.author.username}, você tem **${coins} moedas**!`)
       .setThumbnail(message.author.displayAvatarURL({ dynamic: true }))
-      .addField('👤 Usuário', message.author.tag, true)
-      .addField('🆔 ID', message.author.id, true)
-      .addField('💰 Saldo', `${coins} moedas`, true)
+      .addFields(
+        { name: '👤 Usuário', value: message.author.tag, inline: true },
+        { name: '🆔 ID', value: message.author.id, inline: true },
+        { name: '💰 Saldo', value: `${coins} moedas`, inline: true }
+      )
       .setFooter({
         text: `Comando executado por ${message.author.tag}`,
         iconURL: message.author.displayAvatarURL({ dynamic: true })
       })
-      .setTimestamp(); // Isso vai mostrar o horário da execução
+      .setTimestamp();
 
     message.channel.send({ embeds: [embed] });
   },
