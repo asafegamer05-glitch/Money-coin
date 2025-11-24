@@ -236,7 +236,7 @@ module.exports = {
   }
 };
 
-async function sendGameEmbed(message, game) {
+async function sendGameEmbed(message, game, gameMessage = null) {
   const p1Value = game.handValue(game.player1Hand);
   const p2Value = game.handValue(game.player2Hand);
 
@@ -298,7 +298,12 @@ async function sendGameEmbed(message, game) {
       activeGames.delete(game.player2Id);
     }
 
-    return message.reply({ embeds: [embed] });
+    if (gameMessage) {
+      await gameMessage.edit({ embeds: [embed], components: [] });
+    } else {
+      return message.reply({ embeds: [embed] });
+    }
+    return;
   }
 
   const embed = new EmbedBuilder()
@@ -320,7 +325,13 @@ async function sendGameEmbed(message, game) {
         .setStyle(ButtonStyle.Danger)
     );
 
-  const reply = await message.reply({ embeds: [embed], components: [row] });
+  let reply;
+  if (gameMessage) {
+    await gameMessage.edit({ embeds: [embed], components: [row] });
+    reply = gameMessage;
+  } else {
+    reply = await message.reply({ embeds: [embed], components: [row] });
+  }
 
   const player1Id = game.player1Id;
   const collector = reply.createMessageComponentCollector({ time: 120000 });
@@ -345,14 +356,13 @@ async function sendGameEmbed(message, game) {
       currentGame.stand(interaction.user.id);
     }
 
-    if (currentGame.mode === 'bot' && currentGame.isGameOver()) {
-      await interaction.deferUpdate();
+    await interaction.deferUpdate();
+    
+    if (currentGame.isGameOver()) {
       collector.stop();
-    } else {
-      await interaction.deferUpdate();
     }
     
-    sendGameEmbed(message, currentGame);
+    sendGameEmbed(message, currentGame, reply);
   });
 
   collector.on('end', () => {
