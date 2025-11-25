@@ -136,15 +136,24 @@ module.exports = {
 
     collector.on('collect', async (interaction) => {
       if (interaction.customId === 'crash_cashout') {
-        if (gameState !== STATE_RUNNING) {
-          return interaction.reply({ 
-            content: '❌ Jogo já terminou!', 
-            ephemeral: true 
-          });
+        // Responder IMEDIATAMENTE antes de fazer qualquer coisa
+        try {
+          await interaction.deferUpdate();
+        } catch (e) {
+          return; // Interação expirou
         }
 
-        // Responder IMEDIATAMENTE antes de fazer qualquer coisa
-        await interaction.deferUpdate();
+        if (gameState !== STATE_RUNNING) {
+          try {
+            await interaction.followUp({ 
+              content: '❌ Jogo já terminou!', 
+              ephemeral: true 
+            });
+          } catch (e) {
+            // Ignorar
+          }
+          return;
+        }
 
         gameState = STATE_CASHOUT;
         clearInterval(mainInterval);
