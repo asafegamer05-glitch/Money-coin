@@ -44,8 +44,8 @@ if (!token) {
 const prefix = 'C!';
 
 client.on('messageCreate', message => {
-  // Verificar se o bot foi mencionado
-  if (message.mentions.has(client.user) && !message.author.bot) {
+  // Verificar se o bot foi mencionado DIRETAMENTE (não reply)
+  if (message.mentions.has(client.user) && !message.author.bot && !message.reference) {
     const { EmbedBuilder } = require('discord.js');
     
     const aboutEmbed = new EmbedBuilder()
