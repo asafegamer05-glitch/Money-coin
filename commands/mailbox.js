@@ -38,7 +38,7 @@ module.exports = {
       mailList += `${unreadIndicator} **${index + 1}.** De: ${mail.fromUsername}${amountIndicator}\n   ${date}\n`;
     });
 
-    embed.addField('📬 Mensagens', mailList || 'Nenhuma mensagem');
+    embed.addFields({ name: '📬 Mensagens', value: mailList || 'Nenhuma mensagem' });
 
     // Botões para navegar
     const selectMenu = new StringSelectMenuBuilder()

@@ -40,8 +40,10 @@ module.exports = {
     let embed;
 
     if (isSuccess) {
-      // Roubo bem-sucedido
-      const stolenAmount = Math.floor(Math.random() * (targetCoins * 0.5)) + 10; // 10 a 50% das moedas da vítima
+      // Roubo bem-sucedido - roubar entre 10% a 30% das moedas da vítima
+      const minSteal = Math.floor(targetCoins * 0.1);
+      const maxSteal = Math.floor(targetCoins * 0.3);
+      const stolenAmount = Math.floor(Math.random() * (maxSteal - minSteal + 1)) + minSteal;
       
       addCoins(message.author.id, stolenAmount);
       removeCoins(targetUser.id, stolenAmount);
@@ -58,8 +60,8 @@ module.exports = {
         .setThumbnail(message.author.displayAvatarURL({ dynamic: true }))
         .setTimestamp();
     } else {
-      // Roubo falhado - o ladrão perde moedas
-      const lostAmount = Math.floor(Math.random() * 101) + 50; // 50 a 150 moedas perdidas
+      // Roubo falhado - o ladrão perde 50% do seu dinheiro
+      const lostAmount = Math.floor(stealerCoins * 0.5);
       
       removeCoins(message.author.id, lostAmount);
 
