@@ -142,6 +142,9 @@ module.exports = {
           });
         }
 
+        // Responder IMEDIATAMENTE antes de fazer qualquer coisa
+        await interaction.deferUpdate();
+
         gameState = STATE_CASHOUT;
         clearInterval(mainInterval);
         collector.stop();
@@ -170,10 +173,14 @@ module.exports = {
           // Ignorar erros
         }
 
-        await interaction.reply({ 
-          content: '🎉 Que sorte! Você conseguiu sacar antes do crash!', 
-          ephemeral: true 
-        });
+        try {
+          await interaction.followUp({ 
+            content: '🎉 Que sorte! Você conseguiu sacar antes do crash!', 
+            ephemeral: true 
+          });
+        } catch (e) {
+          // Ignorar erros
+        }
       }
     });
 
