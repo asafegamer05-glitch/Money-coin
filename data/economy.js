@@ -45,10 +45,61 @@ function removeCoins(userId, amount) {
   writeData(data);
 }
 
+// Money Mail System
+function getMailbox(userId) {
+  const data = readData();
+  if (!data[userId]) data[userId] = 0;
+  if (!data[`mailbox_${userId}`]) {
+    data[`mailbox_${userId}`] = [];
+    writeData(data);
+  }
+  return data[`mailbox_${userId}`];
+}
+
+function sendMail(fromUserId, fromUsername, toUserId, amount, message) {
+  const data = readData();
+  
+  if (!data[`mailbox_${toUserId}`]) {
+    data[`mailbox_${toUserId}`] = [];
+  }
+  
+  const mailData = {
+    id: Date.now(),
+    from: fromUserId,
+    fromUsername: fromUsername,
+    amount: amount,
+    message: message,
+    timestamp: new Date().toISOString(),
+    read: false
+  };
+  
+  data[`mailbox_${toUserId}`].push(mailData);
+  writeData(data);
+}
+
+function deleteMail(userId, mailId) {
+  const data = readData();
+  if (data[`mailbox_${userId}`]) {
+    data[`mailbox_${userId}`] = data[`mailbox_${userId}`].filter(mail => mail.id !== mailId);
+    writeData(data);
+  }
+}
+
+function markMailAsRead(userId, mailId) {
+  const data = readData();
+  if (data[`mailbox_${userId}`]) {
+    const mail = data[`mailbox_${userId}`].find(m => m.id === mailId);
+    if (mail) {
+      mail.read = true;
+      writeData(data);
+    }
+  }
+}
+
 // mktodo-demorei 1 hora pra fazer o código todo glr
 // asafgamer- parabéns mk
 // rt- mk ficou mt bom
 // luigi- slk mk tu é fera dms
 // astro- vlwwww mk, finalmente alguém que sabe fazer código de economia 
 // mktodo- vlw galera,tmj fml
-module.exports = { getUserCoins, addCoins, setCoins, removeCoins };
+module.exports = { getUserCoins, addCoins, setCoins, removeCoins, getMailbox, sendMail, deleteMail, markMailAsRead };
