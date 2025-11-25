@@ -29,7 +29,7 @@ module.exports = {
 
     let multiplier = 1.0;
     let gameState = STATE_RUNNING;
-    let crashPoint = Math.random() * 5 + 1; // Crash entre 1.0x e 6.0x
+    let crashPoint = Math.random() * 8 + 2.5; // Crash entre 2.5x e 10.5x (mais tempo pra jogar)
 
     const row = new ActionRowBuilder()
       .addComponents(
@@ -71,8 +71,9 @@ module.exports = {
         // Aumentar o multiplicador
         multiplier += Math.random() * 0.05 + 0.01;
 
-        // Chance de crash aumenta conforme o multiplicador cresce
-        const crashChance = Math.pow(multiplier / crashPoint, 2) * 0.1;
+        // Chance de crash aumenta gradualmente conforme o multiplicador cresce
+        const progress = multiplier / crashPoint;
+        const crashChance = Math.pow(progress, 3) * 0.05; // Menos agressivo
         
         if (Math.random() < crashChance || multiplier >= crashPoint) {
           gameState = STATE_CRASHED;
