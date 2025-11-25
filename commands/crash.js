@@ -22,24 +22,14 @@ module.exports = {
     // Descontar a aposta
     removeCoins(message.author.id, betAmount);
 
-    let multiplier = 1.0;
-    let crashed = false;
-    let cashedOut = false;
-    let gameRunning = true;
-    let crashPoint = Math.random() * 5 + 1; // Crash entre 1.0x e 6.0x (mais realista)
+    // Estados do jogo
+    const STATE_RUNNING = 'running';
+    const STATE_CRASHED = 'crashed';
+    const STATE_CASHOUT = 'cashout';
 
-    // Criar embed inicial
-    const gameEmbed = new EmbedBuilder()
-      .setTitle('🎮 CRASH')
-      .setColor(0xFF6B00)
-      .setDescription('Multiplicador crescendo... Clique em SACAR antes do crash!')
-      .addFields(
-        { name: '💰 Sua Aposta', value: `${betAmount} moedas`, inline: true },
-        { name: '📈 Multiplicador', value: `${multiplier.toFixed(2)}x`, inline: true },
-        { name: '💸 Ganho Potencial', value: `${Math.floor(betAmount * multiplier)} moedas`, inline: true }
-      )
-      .setFooter({ text: 'Crash Game - Money Coin Bot' })
-      .setTimestamp();
+    let multiplier = 1.0;
+    let gameState = STATE_RUNNING;
+    let crashPoint = Math.random() * 5 + 1; // Crash entre 1.0x e 6.0x
 
     const row = new ActionRowBuilder()
       .addComponents(
@@ -54,53 +44,107 @@ module.exports = {
           .setDisabled(true)
       );
 
+    const gameEmbed = new EmbedBuilder()
+      .setTitle('🎮 CRASH')
+      .setColor(0xFF6B00)
+      .setDescription('Multiplicador crescendo... Clique em SACAR antes do crash!')
+      .addFields(
+        { name: '💰 Sua Aposta', value: `${betAmount} moedas`, inline: true },
+        { name: '📈 Multiplicador', value: `${multiplier.toFixed(2)}x`, inline: true },
+        { name: '💸 Ganho Potencial', value: `${Math.floor(betAmount * multiplier)} moedas`, inline: true }
+      )
+      .setFooter({ text: 'Crash Game - Money Coin Bot' })
+      .setTimestamp();
+
     const response = await message.reply({ 
       embeds: [gameEmbed], 
       components: [row],
       fetchReply: true
     });
 
-    // Simular o multiplicador crescendo
-    const gameInterval = setInterval(() => {
-      if (crashed || cashedOut) {
-        clearInterval(gameInterval);
-        return;
-      }
+    let lastUpdateTime = Date.now();
+    const UPDATE_INTERVAL = 200; // Atualizar a cada 200ms
 
-      // Aumentar o multiplicador
-      multiplier += Math.random() * 0.05 + 0.01; // Aumenta entre 0.01 e 0.06 por iteração
+    // Intervalo único que controla tudo
+    const mainInterval = setInterval(async () => {
+      if (gameState === STATE_RUNNING) {
+        // Aumentar o multiplicador
+        multiplier += Math.random() * 0.05 + 0.01;
 
-      // Chance de crash aumenta conforme o multiplicador cresce
-      const crashChance = Math.pow(multiplier / crashPoint, 2) * 0.1;
-      
-      if (Math.random() < crashChance || multiplier >= crashPoint) {
-        crashed = true;
-        gameRunning = false;
+        // Chance de crash aumenta conforme o multiplicador cresce
+        const crashChance = Math.pow(multiplier / crashPoint, 2) * 0.1;
+        
+        if (Math.random() < crashChance || multiplier >= crashPoint) {
+          gameState = STATE_CRASHED;
+        }
+
+        // Atualizar a interface periodicamente
+        if (Date.now() - lastUpdateTime > UPDATE_INTERVAL) {
+          lastUpdateTime = Date.now();
+
+          const updateEmbed = new EmbedBuilder()
+            .setTitle('🎮 CRASH')
+            .setColor(multiplier < 2 ? 0xFF6B00 : multiplier < 4 ? 0xFFA500 : 0xFF4500)
+            .setDescription('Multiplicador crescendo... Clique em SACAR antes do crash!')
+            .addFields(
+              { name: '💰 Sua Aposta', value: `${betAmount} moedas`, inline: true },
+              { name: '📈 Multiplicador', value: `${multiplier.toFixed(2)}x`, inline: true },
+              { name: '💸 Ganho Potencial', value: `${Math.floor(betAmount * multiplier)} moedas`, inline: true }
+            )
+            .setFooter({ text: 'Crash Game - Money Coin Bot' })
+            .setTimestamp();
+
+          try {
+            await response.edit({ embeds: [updateEmbed] });
+          } catch (e) {
+            // Ignorar erros de edit
+          }
+        }
+      } else if (gameState === STATE_CRASHED) {
+        // Jogo crashou
+        clearInterval(mainInterval);
+        collector.stop();
+
+        const lossEmbed = new EmbedBuilder()
+          .setTitle('❌ CRASH!')
+          .setColor(0xFF0000)
+          .setDescription(`O multiplicador crashou em **${multiplier.toFixed(2)}x**`)
+          .addFields(
+            { name: '💰 Aposta', value: `${betAmount} moedas (PERDIDA)`, inline: true },
+            { name: '📈 Crash em', value: `${multiplier.toFixed(2)}x`, inline: true },
+            { name: '💸 Novo Saldo', value: `${getUserCoins(message.author.id)} moedas`, inline: true }
+          )
+          .setFooter({ text: 'Que azar! Crash Game - Money Coin Bot' })
+          .setTimestamp();
+
+        row.components.forEach(btn => btn.setDisabled(true));
+
+        try {
+          await response.edit({ embeds: [lossEmbed], components: [row] });
+        } catch (e) {
+          // Ignorar erros
+        }
       }
-    }, 500); // Atualiza a cada 500ms
+    }, 150); // Roda a cada 150ms para melhor responsividade
 
     // Monitorar cliques nos botões
-    const collector = response.createMessageComponentCollector({ time: 60000 });
+    const collector = response.createMessageComponentCollector({ 
+      time: 60000,
+      filter: i => i.user.id === message.author.id
+    });
 
     collector.on('collect', async (interaction) => {
-      if (interaction.user.id !== message.author.id) {
-        return interaction.reply({ 
-          content: '❌ Este não é seu jogo!', 
-          ephemeral: true 
-        });
-      }
-
       if (interaction.customId === 'crash_cashout') {
-        if (cashedOut || crashed) {
+        if (gameState !== STATE_RUNNING) {
           return interaction.reply({ 
             content: '❌ Jogo já terminou!', 
             ephemeral: true 
           });
         }
 
-        cashedOut = true;
-        gameRunning = false;
-        clearInterval(gameInterval);
+        gameState = STATE_CASHOUT;
+        clearInterval(mainInterval);
+        collector.stop();
 
         const winnings = Math.floor(betAmount * multiplier);
         addCoins(message.author.id, winnings);
@@ -119,7 +163,13 @@ module.exports = {
           .setTimestamp();
 
         row.components.forEach(btn => btn.setDisabled(true));
-        await response.edit({ embeds: [winEmbed], components: [row] });
+
+        try {
+          await response.edit({ embeds: [winEmbed], components: [row] });
+        } catch (e) {
+          // Ignorar erros
+        }
+
         await interaction.reply({ 
           content: '🎉 Que sorte! Você conseguiu sacar antes do crash!', 
           ephemeral: true 
@@ -127,46 +177,8 @@ module.exports = {
       }
     });
 
-    // Atualizar a mensagem enquanto o jogo está rodando
-    const updateInterval = setInterval(async () => {
-      if (!gameRunning) {
-        clearInterval(updateInterval);
-        return;
-      }
-
-      const updateEmbed = new EmbedBuilder()
-        .setTitle('🎮 CRASH')
-        .setColor(multiplier < 2 ? 0xFF6B00 : multiplier < 4 ? 0xFFA500 : 0xFF4500)
-        .setDescription(crashed ? '💥 CRASH! Você perdeu!' : 'Multiplicador crescendo... Clique em SACAR antes do crash!')
-        .addFields(
-          { name: '💰 Sua Aposta', value: `${betAmount} moedas`, inline: true },
-          { name: '📈 Multiplicador', value: `${multiplier.toFixed(2)}x`, inline: true },
-          { name: '💸 Ganho Potencial', value: `${Math.floor(betAmount * multiplier)} moedas`, inline: true }
-        )
-        .setFooter({ text: 'Crash Game - Money Coin Bot' })
-        .setTimestamp();
-
-      if (crashed) {
-        const lossEmbed = new EmbedBuilder()
-          .setTitle('❌ CRASH!')
-          .setColor(0xFF0000)
-          .setDescription(`O multiplicador crashou em **${multiplier.toFixed(2)}x**`)
-          .addFields(
-            { name: '💰 Aposta', value: `${betAmount} moedas (PERDIDA)`, inline: true },
-            { name: '📈 Crash em', value: `${multiplier.toFixed(2)}x`, inline: true },
-            { name: '💸 Novo Saldo', value: `${getUserCoins(message.author.id)} moedas`, inline: true }
-          )
-          .setFooter({ text: 'Que azar! Crash Game - Money Coin Bot' })
-          .setTimestamp();
-
-        row.components.forEach(btn => btn.setDisabled(true));
-        await response.edit({ embeds: [lossEmbed], components: [row] });
-        collector.stop();
-        clearInterval(updateInterval);
-        clearInterval(gameInterval);
-      } else {
-        await response.edit({ embeds: [updateEmbed] });
-      }
-    }, 300); // Atualiza a cada 300ms
+    collector.on('end', () => {
+      clearInterval(mainInterval);
+    });
   }
 };
