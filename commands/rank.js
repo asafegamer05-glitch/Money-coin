@@ -1,9 +1,6 @@
-const { AttachmentBuilder } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
-
-// Lazy load sharp
-let sharp;
 
 function readEconomyData() {
   const filePath = path.join(__dirname, '../data/economy.json');
@@ -15,7 +12,7 @@ function generateRankingSVG(top5Data, userRank, userCoins) {
   const width = 800;
   const height = 600;
   
-  let svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+  let svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
     <defs>
       <linearGradient id="grad" x1="0%" y1="0%" x2="0%" y2="100%">
         <stop offset="0%" style="stop-color:#1a1a2e;stop-opacity:1" />
@@ -26,7 +23,7 @@ function generateRankingSVG(top5Data, userRank, userCoins) {
     <rect width="${width}" height="${height}" fill="url(#grad)"/>
     
     <rect x="50" y="20" width="700" height="60" fill="none" stroke="#FFD700" stroke-width="3" rx="5"/>
-    <text x="400" y="55" font-size="40" font-weight="bold" fill="#FFD700" text-anchor="middle" font-family="Arial">🏆 TOP 5 RANKING 🏆</text>
+    <text x="400" y="55" font-size="40" font-weight="bold" fill="#FFD700" text-anchor="middle" font-family="Arial, sans-serif">🏆 TOP 5 RANKING 🏆</text>
   `;
 
   const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
@@ -34,19 +31,14 @@ function generateRankingSVG(top5Data, userRank, userCoins) {
     const y = 120 + (idx * 90);
     const bgColor = idx % 2 === 0 ? '#16213e' : '#0f3460';
     
-    svg += `
-    <rect x="50" y="${y}" width="700" height="80" fill="${bgColor}" stroke="#FFD700" stroke-width="2" rx="5"/>
-    <text x="80" y="${y + 50}" font-size="32" font-weight="bold" fill="#FFD700" text-anchor="start" font-family="Arial">${medals[idx]}</text>
-    <text x="150" y="${y + 50}" font-size="24" font-weight="bold" fill="#FFFFFF" text-anchor="start" font-family="Arial">${user.username}</text>
-    <text x="720" y="${y + 50}" font-size="26" font-weight="bold" fill="#FFD700" text-anchor="end" font-family="Arial">💰 ${user.score}</text>
-    `;
+    svg += `<rect x="50" y="${y}" width="700" height="80" fill="${bgColor}" stroke="#FFD700" stroke-width="2" rx="5"/>
+    <text x="80" y="${y + 50}" font-size="32" font-weight="bold" fill="#FFD700" text-anchor="start" font-family="Arial, sans-serif">${medals[idx]}</text>
+    <text x="150" y="${y + 50}" font-size="24" font-weight="bold" fill="#FFFFFF" text-anchor="start" font-family="Arial, sans-serif">${user.username}</text>
+    <text x="720" y="${y + 50}" font-size="26" font-weight="bold" fill="#FFD700" text-anchor="end" font-family="Arial, sans-serif">💰 ${user.score}</text>`;
   });
 
-  svg += `
-    <rect x="50" y="520" width="700" height="50" fill="#0f3460" stroke="#00FF00" stroke-width="2" rx="5"/>
-    <text x="400" y="550" font-size="16" font-weight="bold" fill="#00FF00" text-anchor="middle" font-family="Arial">
-      📊 Você está em #${userRank}º lugar com ${userCoins.toLocaleString()} moedas
-    </text>
+  svg += `<rect x="50" y="520" width="700" height="50" fill="#0f3460" stroke="#00FF00" stroke-width="2" rx="5"/>
+    <text x="400" y="550" font-size="16" font-weight="bold" fill="#00FF00" text-anchor="middle" font-family="Arial, sans-serif">📊 Você está em #${userRank}º lugar com ${userCoins.toLocaleString()} moedas</text>
   </svg>`;
 
   return svg;
@@ -59,8 +51,6 @@ module.exports = {
   
   async execute(message, args) {
     try {
-      if (!sharp) sharp = require('sharp');
-      
       const economyData = readEconomyData();
       const userId = message.author.id;
 
@@ -86,10 +76,18 @@ module.exports = {
       }
 
       const svg = generateRankingSVG(imageData, userRank, userCoins);
-      const pngBuffer = await sharp(Buffer.from(svg)).png().toBuffer();
-      const attachment = new AttachmentBuilder(pngBuffer, { name: 'ranking.png' });
+      const svgBase64 = Buffer.from(svg).toString('base64');
+      const dataUrl = `data:image/svg+xml;base64,${svgBase64}`;
 
-      await message.reply({ files: [attachment] });
+      const embed = new EmbedBuilder()
+        .setTitle('🏆 RANKING GLOBAL DE MOEDAS 🏆')
+        .setColor(0xFFD700)
+        .setImage(dataUrl)
+        .setDescription(`📊 Você está em **#${userRank}º lugar** com **${userCoins.toLocaleString()} moedas**!`)
+        .setFooter({ text: '💰 Ganhe moedas jogando, apostando e completando dailys!' })
+        .setTimestamp();
+
+      await message.reply({ embeds: [embed] });
     } catch (error) {
       console.error('Erro no comando rank:', error);
       message.reply('❌ Erro ao gerar o ranking!');
