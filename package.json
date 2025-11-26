@@ -11,7 +11,6 @@
   "license": "ISC",
   "dependencies": {
     "@types/node": "^22.13.11",
-    "discord.js": "^14.25.1",
-    "jimp": "^1.6.0"
+    "discord.js": "^14.25.1"
   }
 }
